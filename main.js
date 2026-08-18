@@ -1,195 +1,170 @@
-/* Word Weave - 零构建直装版（与 src/*.ts 逻辑一致；改 TS 后请用 npm run build 重新生成本文件） */
-"use strict";
+/* Word Weave - generated bundle, do not edit */
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-const obsidian = require("obsidian");
-const { Plugin, Modal, Notice, Setting, PluginSettingTab, normalizePath, loadPdfJs } = obsidian;
+// src/main.ts
+var main_exports = {};
+__export(main_exports, {
+  default: () => WordWeavePlugin
+});
+module.exports = __toCommonJS(main_exports);
+var import_obsidian4 = require("obsidian");
 
-/* ═══════════════ types.ts · 默认设置 ═══════════════ */
-
-const DEFAULT_SETTINGS = {
-	apiKey: "",
-	baseUrl: "https://api.deepseek.com/v1",
-	model: "deepseek-chat",
-	mockMode: false,
-	noteFolder: "WordWeave",
+// src/types.ts
+var DEFAULT_SETTINGS = {
+  apiKey: "",
+  baseUrl: "https://api.deepseek.com/v1",
+  model: "deepseek-chat",
+  mockMode: false,
+  noteFolder: "WordWeave"
 };
 
-/* ═══════════════ mockGenerator.ts · 假数据 ═══════════════ */
+// src/modal.ts
+var import_obsidian3 = require("obsidian");
 
-/** mock 只分三档，真实难度控制由 LLM prompt 里的雅思分数描述负责 */
+// src/generator.ts
+var import_obsidian = require("obsidian");
+
+// src/mockGenerator.ts
 function tierOf(band) {
-	return band <= 5 ? "low" : band <= 7 ? "mid" : "high";
+  return band <= 5 ? "low" : band <= 7 ? "mid" : "high";
 }
-
-const OPENERS = {
-	low: ["Last Sunday,", "This morning,", "Yesterday,"],
-	mid: ["When I look back on my college years,", "In today's fast-paced society,"],
-	high: ["Against the backdrop of rapid globalisation,", "What began as a modest experiment eventually revealed that"],
+var OPENERS = {
+  low: ["Last Sunday,", "This morning,", "Yesterday,"],
+  mid: ["When I look back on my college years,", "In today's fast-paced society,"],
+  high: ["Against the backdrop of rapid globalisation,", "What began as a modest experiment eventually revealed that"]
 };
-
-const CONNECTORS = {
-	low: ["and", "but", "so", "because"],
-	mid: ["however", "as a result", "in addition", "although"],
-	high: ["consequently", "moreover", "nevertheless", "in contrast"],
+var CONNECTORS = {
+  low: ["and", "but", "so", "because"],
+  mid: ["however", "as a result", "in addition", "although"],
+  high: ["consequently", "moreover", "nevertheless", "in contrast"]
 };
-
-const VERB_FRAMES = [
-	(w) => `people began to ${w} the old system`,
-	(w) => `she tried to ${w} every detail before dawn`,
-	(w) => `the team had to ${w} the results twice`,
-	(w) => `nobody expected him to ${w} so quickly`,
+var VERB_FRAMES = [
+  (w) => `people began to ${w} the old system`,
+  (w) => `she tried to ${w} every detail before dawn`,
+  (w) => `the team had to ${w} the results twice`,
+  (w) => `nobody expected him to ${w} so quickly`
 ];
-
-const NOUN_FRAMES = [
-	(w) => `the ${w} caught everyone's attention`,
-	(w) => `a single ${w} changed the whole plan`,
-	(w) => `without a proper ${w}, nothing could move forward`,
-	(w) => `the importance of ${w} became impossible to ignore`,
+var NOUN_FRAMES = [
+  (w) => `the ${w} caught everyone's attention`,
+  (w) => `a single ${w} changed the whole plan`,
+  (w) => `without a proper ${w}, nothing could move forward`,
+  (w) => `the importance of ${w} became impossible to ignore`
 ];
-
-const CLOSERS = [
-	"Looking back, the lesson was simple: small words, used well, carry real weight.",
-	"In the end, what mattered was not talent but steady, daily practice.",
-	"And that, more than anything, is why the story is worth retelling.",
+var CLOSERS = [
+  "Looking back, the lesson was simple: small words, used well, carry real weight.",
+  "In the end, what mattered was not talent but steady, daily practice.",
+  "And that, more than anything, is why the story is worth retelling."
 ];
-
 function pick(arr, i) {
-	return arr[i % arr.length];
+  return arr[i % arr.length];
 }
-
-/** 模拟词形变化：约 1/3 概率变形，用于演示 form 映射与高亮 */
+var MOCK_TEXT = {
+  zh: { translate: (ws) => `\uFF08mock \u8BD1\u6587\uFF09\u672C\u6BB5\u5305\u542B\u76EE\u6807\u8BCD\uFF1A${ws}\u3002`, meaning: "\uFF08mock \u91CA\u4E49\uFF09" },
+  en: { translate: (ws) => `(mock translation) Target words in this paragraph: ${ws}.`, meaning: "(mock meaning)" },
+  ja: { translate: (ws) => `\uFF08mock \u8A33\uFF09\u3053\u306E\u6BB5\u843D\u306E\u5BFE\u8C61\u5358\u8A9E\uFF1A${ws}\u3002`, meaning: "\uFF08mock \u610F\u5473\uFF09" }
+};
 function maybeInflect(word, seed) {
-	const r = seed % 3;
-	if (r === 1) return word + "s";
-	if (r === 2 && word.length > 3) {
-		return word.endsWith("e") ? word.slice(0, -1) + "ing" : word + "ed";
-	}
-	return word;
+  const r = seed % 3;
+  if (r === 1)
+    return word + "s";
+  if (r === 2 && word.length > 3) {
+    return word.endsWith("e") ? word.slice(0, -1) + "ing" : word + "ed";
+  }
+  return word;
 }
-
 function frameFor(word, form, i) {
-	const frames = i % 2 === 0 ? NOUN_FRAMES : VERB_FRAMES;
-	return pick(frames, i)(form);
+  const frames = i % 2 === 0 ? NOUN_FRAMES : VERB_FRAMES;
+  return pick(frames, i)(form.replace(/s$/, "") === word.slice(0, -1) ? form : form);
 }
-
-/** mock 译文/释义占位文本：跟随用户选择的翻译语言 */
-const MOCK_TEXT = {
-	zh: { translate: (ws) => `（mock 译文）本段包含目标词：${ws}。`, meaning: "（mock 释义）" },
-	en: { translate: (ws) => `(mock translation) Target words in this paragraph: ${ws}.`, meaning: "(mock meaning)" },
-	ja: { translate: (ws) => `（mock 訳）この段落の対象単語：${ws}。`, meaning: "（mock 意味）" },
-};
-
 function mockGenerate(opts) {
-	const { words, difficulty, targetLength } = opts;
-	const usage = [];
-	const sentences = [];
-
-	const tier = tierOf(difficulty);
-	sentences.push(`${pick(OPENERS[tier], words.length)} a quiet idea started to grow.`);
-
-	for (let i = 0; i < words.length; i += 2) {
-		const group = words.slice(i, i + 2);
-		const parts = group.map((w, j) => {
-			const form = maybeInflect(w, i + j);
-			usage.push({ word: w, form });
-			return frameFor(w, form, i + j);
-		});
-		const conn = pick(CONNECTORS[tier], i);
-		sentences.push(
-			parts.length === 2
-				? `At first, ${parts[0]}, ${conn} ${parts[1]}.`
-				: `At first, ${parts[0]}.`
-		);
-	}
-
-	sentences.push(pick(CLOSERS, targetLength));
-
-	const mid = Math.ceil(sentences.length / 2);
-	const article =
-		targetLength >= 300 && sentences.length > 6
-			? sentences.slice(0, mid).join(" ") + "\n\n" + sentences.slice(mid).join(" ")
-			: sentences.join(" ");
-
-	// 选译文时演示全链路：伪译文 + 伪短语表（语言跟随用户选择）
-	if (opts.translation && opts.translation !== "none") {
-		const mock = MOCK_TEXT[opts.translation];
-		const translations = article
-			.split(/\n\n+/)
-			.map((p) => mock.translate(words.filter((w) => p.toLowerCase().includes(w)).join(", ") || "-"));
-		const phrases = words.slice(0, 5).map((w) => ({
-			phrase: `${w} the old system`,
-			meaning: mock.meaning,
-		}));
-		return { article, usage, model: "mock", translations, phrases };
-	}
-
-	return { article, usage, model: "mock" };
+  const { words, difficulty, targetLength } = opts;
+  const usage = [];
+  const sentences = [];
+  const tier = tierOf(difficulty);
+  sentences.push(`${pick(OPENERS[tier], words.length)} a quiet idea started to grow.`);
+  for (let i = 0; i < words.length; i += 2) {
+    const group = words.slice(i, i + 2);
+    const parts = group.map((w, j) => {
+      const form = maybeInflect(w, i + j);
+      usage.push({ word: w, form });
+      return frameFor(w, form, i + j);
+    });
+    const conn = pick(CONNECTORS[tier], i);
+    sentences.push(
+      parts.length === 2 ? `At first, ${parts[0]}, ${conn} ${parts[1]}.` : `At first, ${parts[0]}.`
+    );
+  }
+  sentences.push(pick(CLOSERS, targetLength));
+  const mid = Math.ceil(sentences.length / 2);
+  const article = targetLength >= 300 && sentences.length > 6 ? sentences.slice(0, mid).join(" ") + "\n\n" + sentences.slice(mid).join(" ") : sentences.join(" ");
+  if (opts.translation !== "none") {
+    const mock = MOCK_TEXT[opts.translation];
+    const translations = article.split(/\n\n+/).map((p) => mock.translate(words.filter((w) => p.toLowerCase().includes(w)).join(", ") || "-"));
+    const phrases = words.slice(0, 5).map((w) => ({
+      phrase: `${w} the old system`,
+      meaning: mock.meaning
+    }));
+    return { article, usage, model: "mock", translations, phrases };
+  }
+  return { article, usage, model: "mock" };
 }
 
-/* ═══════════════ generator.ts · LLM 调用与校验 ═══════════════ */
-
-/** 雅思听力分数 → 语言难度描述。目标：该分数能听懂 ~90%，少量拉伸项（可理解输入 i+1） */
-const IELTS_HINTS = {
-	"4.0": "IELTS band 4.0 listener: very short simple sentences; only the most common everyday words; concrete familiar topics (family, food, daily routines); avoid subordinate clauses.",
-	"4.5": "IELTS band 4.5 listener: simple sentences linked by and/but/so/because; everyday vocabulary plus a few basic school/work words.",
-	"5.0": "IELTS band 5.0 listener: compound sentences; common everyday and campus/workplace vocabulary; straightforward chronological narration.",
-	"5.5": "IELTS band 5.5 listener: some subordinate clauses (when, because, although); common phrasal verbs; mostly concrete topics with simple opinions.",
-	"6.0": "IELTS band 6.0 listener: longer sentences with subordinate clauses; common academic vocabulary; some abstract ideas; clear paragraph structure.",
-	"6.5": "IELTS band 6.5 listener: varied sentence length; semi-academic register; linking devices (however, furthermore); occasional less-common words with context clues.",
-	"7.0": "IELTS band 7.0 listener: complex sentences; academic register; occasional idiomatic expressions; argumentation supported by examples.",
-	"7.5": "IELTS band 7.5 listener: dense complex syntax; precise collocations; abstract discussion; natural idiomatic usage.",
-	"8.0": "IELTS band 8.0 listener: near-native fluency; wide precise vocabulary; implied meaning and nuance; varied rhetorical structure.",
-	"8.5": "IELTS band 8.5 listener: native-like prose; subtle tone shifts; less-common collocations; sophisticated cohesion.",
-	"9.0": "IELTS band 9.0 listener: fully native-level language; rich idioms and nuance; complex argumentation; no simplification.",
+// src/generator.ts
+var IELTS_HINTS = {
+  "4.0": "IELTS band 4.0 listener: very short simple sentences; only the most common everyday words; concrete familiar topics (family, food, daily routines); avoid subordinate clauses.",
+  "4.5": "IELTS band 4.5 listener: simple sentences linked by and/but/so/because; everyday vocabulary plus a few basic school/work words.",
+  "5.0": "IELTS band 5.0 listener: compound sentences; common everyday and campus/workplace vocabulary; straightforward chronological narration.",
+  "5.5": "IELTS band 5.5 listener: some subordinate clauses (when, because, although); common phrasal verbs; mostly concrete topics with simple opinions.",
+  "6.0": "IELTS band 6.0 listener: longer sentences with subordinate clauses; common academic vocabulary; some abstract ideas; clear paragraph structure.",
+  "6.5": "IELTS band 6.5 listener: varied sentence length; semi-academic register; linking devices (however, furthermore); occasional less-common words with context clues.",
+  "7.0": "IELTS band 7.0 listener: complex sentences; academic register; occasional idiomatic expressions; argumentation supported by examples.",
+  "7.5": "IELTS band 7.5 listener: dense complex syntax; precise collocations; abstract discussion; natural idiomatic usage.",
+  "8.0": "IELTS band 8.0 listener: near-native fluency; wide precise vocabulary; implied meaning and nuance; varied rhetorical structure.",
+  "8.5": "IELTS band 8.5 listener: native-like prose; subtle tone shifts; less-common collocations; sophisticated cohesion.",
+  "9.0": "IELTS band 9.0 listener: fully native-level language; rich idioms and nuance; complex argumentation; no simplification."
 };
-
 function ieltsHint(band) {
-	const key = Number(band).toFixed(1);
-	return `Target audience: a listener at IELTS band ${key}. They should understand about 90% comfortably, with a few stretch items just above their level (comprehensible input i+1). ${IELTS_HINTS[key] ?? IELTS_HINTS["6.0"]}`;
+  var _a;
+  const key = band.toFixed(1);
+  return `Target audience: a listener at IELTS band ${key}. They should understand about 90% comfortably, with a few stretch items just above their level (comprehensible input i+1). ${(_a = IELTS_HINTS[key]) != null ? _a : IELTS_HINTS["6.0"]}`;
 }
-
-const STYLE_HINTS = {
-	narrative: "a short narrative story with characters and a clear arc",
-	expository: "an expository essay explaining a phenomenon or arguing a point",
-	journal: "a personal journal/diary entry, first person, reflective tone",
+var STYLE_HINTS = {
+  narrative: "a short narrative story with characters and a clear arc",
+  expository: "an expository essay explaining a phenomenon or arguing a point",
+  journal: "a personal journal/diary entry, first person, reflective tone"
 };
-
-/** 译文语言 → prompt 里的语言名。en 是面向学习者的简易英语释义 */
-const TRANSLATION_NAMES = {
-	zh: "Simplified Chinese",
-	en: "simple learner-friendly English",
-	ja: "Japanese",
+var TRANSLATION_NAMES = {
+  zh: "Simplified Chinese",
+  en: "simple learner-friendly English",
+  ja: "Japanese"
 };
-
-function escapeRegExp(s) {
-	return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-const SYSTEM_PROMPT =
-	"You are a professional writer of graded readers for adult English learners, " +
-	"following the principles of comprehensible input (Krashen's i+1). " +
-	"You always respond with valid JSON only.";
-
-/** 低分档加压：研究表明 LLM 在低难度控制上最容易失败（容易写难） */
+var SYSTEM_PROMPT = "You are a professional writer of graded readers for adult English learners, following the principles of comprehensible input (Krashen's i+1). You always respond with valid JSON only.";
 function lowBandPressure(band) {
-	return band <= 5.5
-		? "\nCRITICAL: Writing simply is harder than writing complexly. After drafting, re-check EVERY sentence: if it has more than one clause, split it."
-		: "";
+  return band <= 5.5 ? "\nCRITICAL: Writing simply is harder than writing complexly. After drafting, re-check EVERY sentence: if it has more than one clause, split it." : "";
 }
-
-/** few-shot 微示例：示例比纯规则更能稳定等级控制 */
-const FEW_SHOT =
-	`Example of a good target-word sentence (target word: "postpone"):\n` +
-	`"Because of the heavy rain, they decided to postpone the match until Friday."\n` +
-	`The context (heavy rain, until Friday) lets the reader INFER what "postpone" means without a dictionary.`;
-
+var FEW_SHOT = `Example of a good target-word sentence (target word: "postpone"):
+"Because of the heavy rain, they decided to postpone the match until Friday."
+The context (heavy rain, until Friday) lets the reader INFER what "postpone" means without a dictionary.`;
 function buildPrompt(opts, missingWords = []) {
-	const wordList = (missingWords.length > 0 ? missingWords : opts.words).join(", ");
-	const must = missingWords.length > 0
-		? `Your previous draft MISSED these words: ${wordList}. Rewrite so that EVERY one of them appears naturally, following all rules below.`
-		: `Target words (ALL must appear): ${wordList}`;
-
-	return `Write ${STYLE_HINTS[opts.style]} in English for an adult learner.
+  const wordList = (missingWords.length > 0 ? missingWords : opts.words).join(", ");
+  const must = missingWords.length > 0 ? `Your previous draft MISSED these words: ${wordList}. Rewrite so that EVERY one of them appears naturally, following all rules below.` : `Target words (ALL must appear): ${wordList}`;
+  return `Write ${STYLE_HINTS[opts.style]} in English for an adult learner.
 
 # Audience level
 ${ieltsHint(opts.difficulty)}
@@ -220,264 +195,243 @@ Respond with ONLY a JSON object in this exact shape:
 }
 The "usage" array must contain exactly one entry per target word.${translationTail(opts.translation)}`;
 }
-
-/** 选译文时追加的规则：逐段翻译 + 提取文中值得学的高频短语 */
 function translationRules(lang) {
-	if (!lang || lang === "none") return "";
-	const name = TRANSLATION_NAMES[lang];
-	return (
-		`8. TRANSLATION: translate EVERY paragraph into ${name}. Paragraphs are separated by \\n\\n; the "translations" array must contain exactly one string per paragraph, in the same order.\n` +
-		`9. PHRASES: pick 5 to 10 useful, high-frequency phrases or collocations that actually appear in your article (multi-word expressions, NOT single target words, NOT one-off proper nouns). Give each a concise meaning in ${name}.`
-	);
+  if (lang === "none")
+    return "";
+  const name = TRANSLATION_NAMES[lang];
+  return `8. TRANSLATION: translate EVERY paragraph into ${name}. Paragraphs are separated by \\n\\n; the "translations" array must contain exactly one string per paragraph, in the same order.
+9. PHRASES: pick 5 to 10 useful, high-frequency phrases or collocations that actually appear in your article (multi-word expressions, NOT single target words, NOT one-off proper nouns). Give each a concise meaning in ${name}.`;
 }
-
 function translationShape(lang) {
-	if (!lang || lang === "none") return "";
-	return (
-		`\n  "translations": ["translation of paragraph 1", "translation of paragraph 2", "..."],` +
-		`\n  "phrases": [{"phrase": "exact phrase as it appears in the article", "meaning": "concise meaning"}],`
-	);
+  if (lang === "none")
+    return "";
+  return `
+  "translations": ["translation of paragraph 1", "translation of paragraph 2", "..."],
+  "phrases": [{"phrase": "exact phrase as it appears in the article", "meaning": "concise meaning"}],`;
 }
-
 function translationTail(lang) {
-	if (!lang || lang === "none") return "";
-	return ` The "translations" array length must equal the number of paragraphs in "article". The "phrases" array must contain 5 to 10 entries.`;
+  if (lang === "none")
+    return "";
+  return ` The "translations" array length must equal the number of paragraphs in "article". The "phrases" array must contain 5 to 10 entries.`;
 }
-
-/** 词边界 + 词干容错匹配 */
 function findMissingWords(article, words) {
-	return words.filter((w) => {
-		const stem = w.toLowerCase().replace(/[^a-z-]/g, "");
-		if (stem.length < 2) return true;
-		// 允许尾部变形：run→running；e 结尾词去 e 变形：acknowledge→acknowledging
-		const alts = stem.endsWith("e") && stem.length > 3
-			? `(?:${escapeRegExp(stem)}|${escapeRegExp(stem.slice(0, -1))})`
-			: escapeRegExp(stem);
-		const re = new RegExp(`\\b${alts}[a-z]*\\b`, "i");
-		return !re.test(article);
-	});
+  return words.filter((w) => {
+    const stem = w.toLowerCase().replace(/[^a-z-]/g, "");
+    if (stem.length < 2)
+      return true;
+    const alts = stem.endsWith("e") && stem.length > 3 ? `(?:${escapeRegExp(stem)}|${escapeRegExp(stem.slice(0, -1))})` : escapeRegExp(stem);
+    const re = new RegExp(`\\b${alts}[a-z]*\\b`, "i");
+    return !re.test(article);
+  });
 }
-
-/** 从 LLM 返回文本中稳健提取 JSON（容忍代码围栏与杂质） */
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 function extractJson(text) {
-	let t = text.trim();
-	const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/);
-	if (fence) t = fence[1].trim();
-	const start = t.indexOf("{");
-	const end = t.lastIndexOf("}");
-	if (start === -1 || end === -1) throw new Error("LLM 返回中未找到 JSON");
-	const parsed = JSON.parse(t.slice(start, end + 1));
-	if (typeof parsed.article !== "string") throw new Error("LLM 返回缺少 article 字段");
-	const usage = Array.isArray(parsed.usage)
-		? parsed.usage
-				.filter((u) => u && typeof u.word === "string")
-				.map((u) => ({ word: u.word, form: String(u.form ?? u.word) }))
-		: [];
-	const translations = Array.isArray(parsed.translations)
-		? parsed.translations.filter((x) => typeof x === "string")
-		: [];
-	const phrases = Array.isArray(parsed.phrases)
-		? parsed.phrases
-				.filter((p) => p && typeof p.phrase === "string")
-				.map((p) => ({ phrase: p.phrase, meaning: String(p.meaning ?? "") }))
-		: [];
-	return { article: parsed.article.trim(), usage, translations, phrases };
+  let t = text.trim();
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fence)
+    t = fence[1].trim();
+  const start = t.indexOf("{");
+  const end = t.lastIndexOf("}");
+  if (start === -1 || end === -1)
+    throw new Error("LLM \u8FD4\u56DE\u4E2D\u672A\u627E\u5230 JSON");
+  const parsed = JSON.parse(t.slice(start, end + 1));
+  if (typeof parsed.article !== "string")
+    throw new Error("LLM \u8FD4\u56DE\u7F3A\u5C11 article \u5B57\u6BB5");
+  const usage = Array.isArray(parsed.usage) ? parsed.usage.filter((u) => u && typeof u.word === "string").map((u) => {
+    var _a;
+    return { word: u.word, form: String((_a = u.form) != null ? _a : u.word) };
+  }) : [];
+  const translations = Array.isArray(parsed.translations) ? parsed.translations.filter((x) => typeof x === "string") : [];
+  const phrases = Array.isArray(parsed.phrases) ? parsed.phrases.filter((p) => p && typeof p.phrase === "string").map((p) => {
+    var _a;
+    return { phrase: p.phrase, meaning: String((_a = p.meaning) != null ? _a : "") };
+  }) : [];
+  return { article: parsed.article.trim(), usage, translations, phrases };
 }
-
-const LLM_TIMEOUT_MS = 120000;
-
+var LLM_TIMEOUT_MS = 12e4;
 async function callLLM(settings, prompt) {
-	const res = await Promise.race([
-		obsidian.requestUrl({
-			url: `${settings.baseUrl.replace(/\/$/, "")}/chat/completions`,
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				Authorization: `Bearer ${settings.apiKey}`,
-			},
-			body: JSON.stringify({
-				model: settings.model,
-				messages: [
-				{ role: "system", content: SYSTEM_PROMPT },
-				{ role: "user", content: prompt },
-			],
-			// 不传 temperature：部分模型（如 Kimi K2.7）锁死 temperature=1，传了会报 400
-					response_format: { type: "json_object" },
-				}),
-				throw: false,
-			}
-		),
-		new Promise((_, reject) =>
-			window.setTimeout(
-				() => reject(new Error(`LLM 请求超时（${LLM_TIMEOUT_MS / 1000}s 无响应），请检查网络连接或更换服务商端点`)),
-				LLM_TIMEOUT_MS
-			)
-		),
-	]);
-
-	if (res.status !== 200) {
-		const detail = (res.text || "").slice(0, 300);
-		throw new Error(`API 请求失败 (HTTP ${res.status}): ${detail}`);
-	}
-	const content = res.json?.choices?.[0]?.message?.content;
-	if (!content) throw new Error("API 返回格式异常：缺少 choices[0].message.content");
-	return content;
+  var _a, _b, _c, _d, _e, _f;
+  const res = await Promise.race([
+    (0, import_obsidian.requestUrl)({
+      url: `${settings.baseUrl.replace(/\/$/, "")}/chat/completions`,
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${settings.apiKey}`
+      },
+      body: JSON.stringify({
+        model: settings.model,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: prompt }
+        ],
+        // 不传 temperature：部分模型（如 Kimi K2.7）锁死 temperature=1，传了会报 400
+        response_format: { type: "json_object" }
+      }),
+      throw: false
+    }),
+    new Promise(
+      (_, reject) => window.setTimeout(
+        () => reject(new Error(`LLM \u8BF7\u6C42\u8D85\u65F6\uFF08${LLM_TIMEOUT_MS / 1e3}s \u65E0\u54CD\u5E94\uFF09\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u8FDE\u63A5\u6216\u66F4\u6362\u670D\u52A1\u5546\u7AEF\u70B9`)),
+        LLM_TIMEOUT_MS
+      )
+    )
+  ]);
+  if (res.status !== 200) {
+    const detail = (_b = (_a = res.text) == null ? void 0 : _a.slice(0, 300)) != null ? _b : "";
+    throw new Error(`API \u8BF7\u6C42\u5931\u8D25 (HTTP ${res.status}): ${detail}`);
+  }
+  const content = (_f = (_e = (_d = (_c = res.json) == null ? void 0 : _c.choices) == null ? void 0 : _d[0]) == null ? void 0 : _e.message) == null ? void 0 : _f.content;
+  if (!content)
+    throw new Error("API \u8FD4\u56DE\u683C\u5F0F\u5F02\u5E38\uFF1A\u7F3A\u5C11 choices[0].message.content");
+  return content;
 }
-
-const MAX_ATTEMPTS = 3;
-
+var MAX_ATTEMPTS = 3;
 async function generateArticle(opts, settings, onStatus) {
-	if (settings.mockMode || !settings.apiKey.trim()) {
-		onStatus?.("使用 Mock 生成（未配置 API）…");
-		await new Promise((r) => window.setTimeout(r, 600));
-		return mockGenerate(opts);
-	}
-
-	let missing = [];
-	for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-		onStatus?.(attempt === 1 ? "正在生成文章…" : `缺少 ${missing.length} 个词，第 ${attempt} 次重试…`);
-		const raw = await callLLM(settings, buildPrompt(opts, missing));
-		const { article, usage, translations, phrases } = extractJson(raw);
-
-		missing = findMissingWords(article, opts.words);
-		if (missing.length === 0) {
-			const usageMap = new Map(usage.map((u) => [u.word.toLowerCase(), u.form]));
-			const fullUsage = opts.words.map((w) => ({
-				word: w,
-				form: usageMap.get(w.toLowerCase()) ?? w,
-			}));
-			return { article, usage: fullUsage, model: settings.model, translations, phrases };
-		}
-	}
-	throw new Error(
-		`重试 ${MAX_ATTEMPTS} 次后仍有 ${missing.length} 个词未覆盖：${missing.join(", ")}。\n可减少单词数量或降低难度后重试。`
-	);
+  if (settings.mockMode || !settings.apiKey.trim()) {
+    onStatus == null ? void 0 : onStatus("\u4F7F\u7528 Mock \u751F\u6210\uFF08\u672A\u914D\u7F6E API\uFF09\u2026");
+    await new Promise((r) => window.setTimeout(r, 600));
+    return mockGenerate(opts);
+  }
+  let missing = [];
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    onStatus == null ? void 0 : onStatus(attempt === 1 ? "\u6B63\u5728\u751F\u6210\u6587\u7AE0\u2026" : `\u7F3A\u5C11 ${missing.length} \u4E2A\u8BCD\uFF0C\u7B2C ${attempt} \u6B21\u91CD\u8BD5\u2026`);
+    const raw = await callLLM(settings, buildPrompt(opts, missing));
+    const { article, usage, translations, phrases } = extractJson(raw);
+    missing = findMissingWords(article, opts.words);
+    if (missing.length === 0) {
+      const usageMap = new Map(usage.map((u) => [u.word.toLowerCase(), u.form]));
+      const fullUsage = opts.words.map((w) => {
+        var _a;
+        return {
+          word: w,
+          form: (_a = usageMap.get(w.toLowerCase())) != null ? _a : w
+        };
+      });
+      return { article, usage: fullUsage, model: settings.model, translations, phrases };
+    }
+  }
+  throw new Error(
+    `\u91CD\u8BD5 ${MAX_ATTEMPTS} \u6B21\u540E\u4ECD\u6709 ${missing.length} \u4E2A\u8BCD\u672A\u8986\u76D6\uFF1A${missing.join(", ")}\u3002
+\u53EF\u51CF\u5C11\u5355\u8BCD\u6570\u91CF\u6216\u964D\u4F4E\u96BE\u5EA6\u540E\u91CD\u8BD5\u3002`
+  );
 }
 
-/* ═══════════════ renderer.ts · 高亮与笔记组装 ═══════════════ */
-
-/** 把目标词（含词形变化）用 Obsidian 原生 ==高亮== 标出 */
+// src/renderer.ts
+function escapeRegExp2(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 function highlightWords(article, result) {
-	let out = article;
-	const entries = [...result.usage].sort((a, b) => b.form.length - a.form.length);
-	const done = new Set();
-
-	for (const { word, form } of entries) {
-		const key = word.toLowerCase();
-		if (done.has(key)) continue;
-		done.add(key);
-
-		const exactRe = new RegExp(`\\b(${escapeRegExp(form)})\\b`, "gi");
-		if (exactRe.test(out)) {
-			out = out.replace(exactRe, "==$1==");
-			continue;
-		}
-		const stem = word.toLowerCase().replace(/[^a-z-]/g, "");
-		const stemRe = new RegExp(`\\b(${escapeRegExp(stem)}[a-z]*)\\b`, "gi");
-		out = out.replace(stemRe, (m) => (m.startsWith("==") ? m : `==${m}==`));
-	}
-	return out;
+  let out = article;
+  const entries = [...result.usage].sort((a, b) => b.form.length - a.form.length);
+  const done = /* @__PURE__ */ new Set();
+  for (const { word, form } of entries) {
+    const key = word.toLowerCase();
+    if (done.has(key))
+      continue;
+    done.add(key);
+    const exactRe = new RegExp(`\\b(${escapeRegExp2(form)})\\b`, "gi");
+    if (exactRe.test(out)) {
+      out = out.replace(exactRe, "==$1==");
+      continue;
+    }
+    const stem = word.toLowerCase().replace(/[^a-z-]/g, "");
+    const stemRe = new RegExp(`\\b(${escapeRegExp2(stem)}[a-z]*)\\b`, "gi");
+    out = out.replace(stemRe, (m) => m.startsWith("==") ? m : `==${m}==`);
+  }
+  return out;
 }
-
-/* ── 笔记多语言标签：整页只出现英文 + 用户选择的翻译语言 ── */
-
-const NOTE_LABELS = {
-	zh: {
-		noteTitle: "单词文章",
-		infoTitle: "生成参数",
-		infoLine: (band, len, n) =>
-			`难度：雅思 ${band.toFixed(1)} ｜ 目标长度：${len} 词 ｜ 目标词：${n} 个`,
-		sourceLabel: "生成来源：",
-		phrasesHeading: "短语积累",
-		phraseCol: "短语",
-		meaningCol: "释义",
-		vocabHeading: "词汇表",
-		wordCol: "单词",
-		formCol: "文中词形",
-		coveredCol: "已覆盖",
-		plainHeading: "无标记原文（复制用）",
-	},
-	en: {
-		noteTitle: "Word Article",
-		infoTitle: "Generation",
-		infoLine: (band, len, n) =>
-			`Level: IELTS ${band.toFixed(1)} | Target length: ${len} words | Target words: ${n}`,
-		sourceLabel: "Source:",
-		phrasesHeading: "Phrase Bank",
-		phraseCol: "Phrase",
-		meaningCol: "Meaning",
-		vocabHeading: "Vocabulary",
-		wordCol: "Word",
-		formCol: "Form in text",
-		coveredCol: "Covered",
-		plainHeading: "Plain Text (for copying)",
-	},
-	ja: {
-		noteTitle: "単語の文章",
-		infoTitle: "生成パラメータ",
-		infoLine: (band, len, n) =>
-			`難易度：IELTS ${band.toFixed(1)} ｜ 目標長：${len}語 ｜ 対象単語：${n}語`,
-		sourceLabel: "生成元：",
-		phrasesHeading: "フレーズ集",
-		phraseCol: "フレーズ",
-		meaningCol: "意味",
-		vocabHeading: "語彙表",
-		wordCol: "単語",
-		formCol: "文中の形",
-		coveredCol: "出現",
-		plainHeading: "マークなし原文（コピー用）",
-	},
+var NOTE_LABELS = {
+  zh: {
+    noteTitle: "\u5355\u8BCD\u6587\u7AE0",
+    infoTitle: "\u751F\u6210\u53C2\u6570",
+    infoLine: (band, len, n) => `\u96BE\u5EA6\uFF1A\u96C5\u601D ${band.toFixed(1)} \uFF5C \u76EE\u6807\u957F\u5EA6\uFF1A${len} \u8BCD \uFF5C \u76EE\u6807\u8BCD\uFF1A${n} \u4E2A`,
+    sourceLabel: "\u751F\u6210\u6765\u6E90\uFF1A",
+    phrasesHeading: "\u77ED\u8BED\u79EF\u7D2F",
+    phraseCol: "\u77ED\u8BED",
+    meaningCol: "\u91CA\u4E49",
+    vocabHeading: "\u8BCD\u6C47\u8868",
+    wordCol: "\u5355\u8BCD",
+    formCol: "\u6587\u4E2D\u8BCD\u5F62",
+    coveredCol: "\u5DF2\u8986\u76D6",
+    plainHeading: "\u65E0\u6807\u8BB0\u539F\u6587\uFF08\u590D\u5236\u7528\uFF09"
+  },
+  en: {
+    noteTitle: "Word Article",
+    infoTitle: "Generation",
+    infoLine: (band, len, n) => `Level: IELTS ${band.toFixed(1)} | Target length: ${len} words | Target words: ${n}`,
+    sourceLabel: "Source:",
+    phrasesHeading: "Phrase Bank",
+    phraseCol: "Phrase",
+    meaningCol: "Meaning",
+    vocabHeading: "Vocabulary",
+    wordCol: "Word",
+    formCol: "Form in text",
+    coveredCol: "Covered",
+    plainHeading: "Plain Text (for copying)"
+  },
+  ja: {
+    noteTitle: "\u5358\u8A9E\u306E\u6587\u7AE0",
+    infoTitle: "\u751F\u6210\u30D1\u30E9\u30E1\u30FC\u30BF",
+    infoLine: (band, len, n) => `\u96E3\u6613\u5EA6\uFF1AIELTS ${band.toFixed(1)} \uFF5C \u76EE\u6A19\u9577\uFF1A${len}\u8A9E \uFF5C \u5BFE\u8C61\u5358\u8A9E\uFF1A${n}\u8A9E`,
+    sourceLabel: "\u751F\u6210\u5143\uFF1A",
+    phrasesHeading: "\u30D5\u30EC\u30FC\u30BA\u96C6",
+    phraseCol: "\u30D5\u30EC\u30FC\u30BA",
+    meaningCol: "\u610F\u5473",
+    vocabHeading: "\u8A9E\u5F59\u8868",
+    wordCol: "\u5358\u8A9E",
+    formCol: "\u6587\u4E2D\u306E\u5F62",
+    coveredCol: "\u51FA\u73FE",
+    plainHeading: "\u30DE\u30FC\u30AF\u306A\u3057\u539F\u6587\uFF08\u30B3\u30D4\u30FC\u7528\uFF09"
+  }
 };
-
-/** 笔记语言：选「不翻译」时整页全英文（含标签），保证全文只出现英文+所选语言 */
 function noteLang(t) {
-	return t === "none" || !t ? "en" : t;
+  return t === "none" ? "en" : t;
 }
-
-/** 笔记文件名前缀，与笔记内标签同语言 */
 function noteTitleFor(t) {
-	return NOTE_LABELS[noteLang(t)].noteTitle;
+  return NOTE_LABELS[noteLang(t)].noteTitle;
 }
-
 function buildNote(opts, result) {
-	const highlighted = highlightWords(result.article, result);
-	const date = new Date().toISOString().slice(0, 10);
-	const wordList = opts.words.map((w) => `"${w}"`).join(", ");
-	const L = NOTE_LABELS[noteLang(opts.translation)];
+  var _a;
+  const highlighted = highlightWords(result.article, result);
+  const date = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const wordList = opts.words.map((w) => `"${w}"`).join(", ");
+  const L = NOTE_LABELS[noteLang(opts.translation)];
+  const paragraphs = highlighted.split(/\n\n+/);
+  const body = paragraphs.map((p, i) => {
+    var _a2, _b;
+    const t = (_b = (_a2 = result.translations) == null ? void 0 : _a2[i]) == null ? void 0 : _b.trim();
+    return t ? `${p}
 
-	// 每段英文下方紧跟该段译文（引用块弱化显示，不干扰阅读原文）
-	const paragraphs = highlighted.split(/\n\n+/);
-	const body = paragraphs
-		.map((p, i) => {
-			const t = result.translations?.[i]?.trim();
-			return t ? `${p}\n\n> 🌐 ${t}` : p;
-		})
-		.join("\n\n");
+> \u{1F310} ${t}` : p;
+  }).join("\n\n");
+  const tableRows = result.usage.map((u) => {
+    const covered = new RegExp(
+      `\\b${escapeRegExp2(u.form)}\\b|==${escapeRegExp2(u.form)}==`,
+      "i"
+    ).test(highlighted);
+    return `| ${u.word} | ${u.form} | ${covered ? "\u2705" : "\u26A0\uFE0F"} |`;
+  }).join("\n");
+  const phraseRows = ((_a = result.phrases) != null ? _a : []).map((p) => `| ${p.phrase.replace(/\|/g, "\\|")} | ${p.meaning.replace(/\|/g, "\\|")} |`).join("\n");
+  const phraseSection = phraseRows ? `
+## ${L.phrasesHeading}
 
-	const tableRows = result.usage
-		.map((u) => {
-			const covered = new RegExp(
-				`\\b${escapeRegExp(u.form)}\\b|==${escapeRegExp(u.form)}==`,
-				"i"
-			).test(highlighted);
-			return `| ${u.word} | ${u.form} | ${covered ? "✅" : "⚠️"} |`;
-		})
-		.join("\n");
+| ${L.phraseCol} | ${L.meaningCol} |
+|---|---|
+${phraseRows}
 
-	// 文末短语积累表：LLM 从文中提取的高频短语/搭配
-	const phraseRows = (result.phrases ?? [])
-		.map((p) => `| ${p.phrase.replace(/\|/g, "\\|")} | ${p.meaning.replace(/\|/g, "\\|")} |`)
-		.join("\n");
-	const phraseSection = phraseRows
-		? `\n## ${L.phrasesHeading}\n\n| ${L.phraseCol} | ${L.meaningCol} |\n|---|---|\n${phraseRows}\n\n---\n`
-		: "";
+---
+` : "";
+  const plainSection = opts.includePlain ? `
+---
 
-	// 可选：末尾附无标记纯原文（不含 ==高亮== 与译文，供复制到阅读/听力软件）
-	const plainSection = opts.includePlain
-		? `\n---\n\n## ${L.plainHeading}\n\n${result.article}\n`
-		: "";
+## ${L.plainHeading}
 
-	return `---
+${result.article}
+` : "";
+  return `---
 created: ${date}
 source: word-weave
 model: ${result.model}
@@ -489,7 +443,7 @@ word_count: ${opts.words.length}
 words: [${wordList}]
 ---
 
-# ${L.noteTitle} · ${date}
+# ${L.noteTitle} \xB7 ${date}
 
 > [!info] ${L.infoTitle}
 > - ${L.infoLine(opts.difficulty, opts.targetLength, opts.words.length)}
@@ -507,580 +461,489 @@ ${tableRows}
 ${plainSection}`;
 }
 
-/* ═══════════════ modal.ts · 输入弹窗 ═══════════════ */
-
-const MAX_WORDS_PER_RUN = 40;
-
-/** 词性/杂项缩写黑名单：PDF 词表每行常是 "abandon v. 放弃…"，只取行首词并排除这些标记 */
-const PDF_POS_TAGS = new Set([
-	"n", "v", "vt", "vi", "adj", "adv", "ad", "prep", "conj", "pron", "num",
-	"art", "aux", "int", "abbr", "pl", "sb", "sth", "us", "uk", "etc", "eg",
-	"ie", "phr", "pp", "pt", "c", "u", "a", "an", "the",
-]);
-
-/** 从 PDF 提取的纯文本中抽取词表：取每行首个合法英文单词 */
-function parsePdfVocab(raw) {
-	const seen = new Set();
-	const out = [];
-	for (const line of raw.split(/\r?\n/)) {
-		const clean = line.trim().replace(/^(\d+[\.、\):]?|[-•·*])\s*/, "");
-		const m = clean.match(/^([A-Za-z][A-Za-z-]{1,25})(?![A-Za-z])/);
-		if (!m) continue;
-		const w = m[1].toLowerCase();
-		if (PDF_POS_TAGS.has(w) || seen.has(w)) continue;
-		seen.add(w);
-		out.push(w);
-	}
-	return out;
-}
-
-class WordWeaveModal extends Modal {
-	constructor(app, plugin) {
-		super(app);
-		this.plugin = plugin;
-		this.sourceMode = "paste";
-		this.pastedText = "";
-		this.selectedFile = "";
-		this.pdfCache = null;
-		this.wordCount = 15;
-		this.difficulty = 5.5;
-		this.targetLength = 300;
-		this.style = "narrative";
-		this.translation = "zh";
-		this.includePlain = true;
-		this.busy = false;
-	}
-
-	onOpen() {
-		const { contentEl } = this;
-		contentEl.addClass("ww-modal");
-		contentEl.createEl("h2", { text: "织词成文", cls: "ww-title" });
-		contentEl.createEl("p", {
-			text: "把要背的单词编成一篇文章，在语境里学会用法。",
-			cls: "ww-subtitle",
-		});
-
-		// ── API 配置（状态栏 + 折叠面板）─────────────
-		this.renderApiSection(contentEl);
-
-		const allFiles = this.app.vault.getFiles();
-		const txtFiles = allFiles.filter((f) => f.extension === "txt").map((f) => f.path);
-		const pdfFiles = allFiles.filter((f) => f.extension === "pdf").map((f) => f.path);
-
-		new Setting(contentEl)
-			.setName("单词来源")
-			.setDesc("粘贴单词，或选择库中的 txt / PDF 词表（PDF 自动提取每行首个英文单词）")
-			.addDropdown((d) =>
-				d
-					.addOption("paste", "直接粘贴")
-					.addOption("file", "库内 txt 文件")
-					.addOption("pdf", "库内 PDF 文件")
-					.setValue(this.sourceMode)
-					.onChange((v) => {
-						this.sourceMode = v;
-						this.renderSourceSection(this.sourceContainer, txtFiles, pdfFiles);
-						this.updateCountLabel();
-					})
-			);
-
-		this.sourceContainer = contentEl.createDiv("ww-source");
-		this.renderSourceSection(this.sourceContainer, txtFiles, pdfFiles);
-
-		const countSetting = new Setting(contentEl)
-			.setName("背诵数量")
-			.setDesc(`取词表前 N 个词（单次最多 ${MAX_WORDS_PER_RUN} 个）`)
-			.addSlider((s) =>
-				s
-					.setLimits(5, MAX_WORDS_PER_RUN, 1)
-					.setValue(this.wordCount)
-					.setDynamicTooltip()
-					.onChange((v) => {
-						this.wordCount = v;
-						this.updateCountLabel();
-					})
-			);
-		this.countTextEl = countSetting.descEl.createSpan(" ww-count-hint");
-
-		const bandOptions = {};
-		for (let b = 4.0; b <= 9.0; b += 0.5) {
-			bandOptions[b.toFixed(1)] = `雅思 ${b.toFixed(1)}${b === 5.5 ? "（推荐）" : ""}`;
-		}
-		new Setting(contentEl)
-			.setName("生成难度（雅思听力）")
-			.setDesc("生成该分数能听懂、略难一点的文章（可理解输入 i+1）")
-			.addDropdown((d) =>
-				d
-					.addOptions(bandOptions)
-					.setValue(this.difficulty.toFixed(1))
-					.onChange((v) => (this.difficulty = Number(v)))
-			);
-
-		const lengthSetting = new Setting(contentEl)
-			.setName("文章长度")
-			.setDesc("拖动调整目标英文词数（10 词一档），下限随背诵数量自动提高")
-			.addSlider((s) => {
-				this.lengthSlider = s;
-				s.setLimits(this.minLength(), 800, 10)
-					.setValue(this.targetLength)
-					.setDynamicTooltip()
-					.onChange((v) => {
-						this.targetLength = v;
-						this.updateLengthHint();
-					});
-			});
-		this.lengthHintEl = lengthSetting.descEl.createSpan(" ww-count-hint");
-
-		new Setting(contentEl)
-			.setName("文体")
-			.setDesc("记叙文最适合记用法，说明文更接近考试阅读")
-			.addDropdown((d) =>
-				d
-					.addOptions({
-						narrative: "记叙文 · 小故事",
-						expository: "说明文 · 议论文",
-						journal: "日记 · 第一人称",
-					})
-					.setValue(this.style)
-					.onChange((v) => (this.style = v))
-			);
-
-		new Setting(contentEl)
-			.setName("翻译语言")
-			.setDesc("在每段英文下方给出整段译文，并在笔记末尾提取文中有学习价值的短语")
-			.addDropdown((d) =>
-				d
-					.addOptions({
-						zh: "中文（推荐）",
-						en: "English · 简易释义",
-						ja: "日本語",
-						none: "不翻译",
-					})
-					.setValue(this.translation)
-					.onChange((v) => (this.translation = v))
-			);
-
-		new Setting(contentEl)
-			.setName("附无标记原文")
-			.setDesc("笔记末尾再附一份无 ==高亮== 标记的纯英文原文，方便复制到阅读/听力软件")
-			.addToggle((t) =>
-				t.setValue(this.includePlain).onChange((v) => (this.includePlain = v))
-			);
-
-		this.errorEl = contentEl.createDiv("ww-error");
-		this.errorEl.hide();
-		this.statusEl = contentEl.createDiv("ww-status");
-
-		const btnRow = contentEl.createDiv("ww-actions");
-		this.submitBtn = btnRow.createEl("button", {
-			text: "生成文章",
-			cls: "mod-cta ww-submit",
-		});
-		this.submitBtn.addEventListener("click", () => void this.onSubmit());
-
-		this.updateCountLabel();
-		this.updateLengthConstraints();
-	}
-
-	renderSourceSection(container, txtFiles, pdfFiles) {
-		container.empty();
-		if (this.sourceMode === "paste") {
-			const ta = container.createEl("textarea", {
-				cls: "ww-textarea",
-				attr: { rows: "7", placeholder: "abandon\nability\nparadigm\n…（每行一个单词）" },
-			});
-			ta.value = this.pastedText;
-			ta.addEventListener("input", () => {
-				this.pastedText = ta.value;
-				this.updateCountLabel();
-			});
-			return;
-		}
-
-		const files = this.sourceMode === "pdf" ? pdfFiles : txtFiles;
-		if (files.length === 0) {
-			container.createEl("p", {
-				cls: "ww-empty",
-				text:
-					this.sourceMode === "pdf"
-						? "库里还没有 PDF 文件。把词表 PDF 复制进库后重开此窗口。"
-						: "库里还没有 txt 文件。把词表（如 programmer_vocab_800.txt）复制到库根目录后重开此窗口。",
-			});
-			return;
-		}
-		new Setting(container)
-			.setName("词表文件")
-			.addDropdown((d) => {
-				files.forEach((p) => d.addOption(p, p));
-				d.setValue(this.selectedFile || files[0]);
-				this.selectedFile = d.getValue();
-				d.onChange((v) => {
-					this.selectedFile = v;
-					this.updateCountLabel();
-				});
-			});
-	}
-
-	/** PDF 词表提取：每页 getTextContent 拼成文本，取每行首个英文词（跳过词性缩写），去重 */
-	async readPdfWords(f) {
-		if (this.pdfCache && this.pdfCache.path === f.path && this.pdfCache.mtime === f.stat.mtime) {
-			return this.pdfCache.words;
-		}
-		const pdfjs = await loadPdfJs();
-		const buf = await this.app.vault.readBinary(f);
-		const doc = await pdfjs.getDocument({ data: buf }).promise;
-		try {
-			let raw = "";
-			for (let i = 1; i <= doc.numPages; i++) {
-				const page = await doc.getPage(i);
-				const tc = await page.getTextContent();
-				raw += tc.items
-					.map((it) => it.str + (it.hasEOL ? "\n" : " "))
-					.join("") + "\n";
-			}
-			const words = parsePdfVocab(raw);
-			this.pdfCache = { path: f.path, mtime: f.stat.mtime, words };
-			return words;
-		} finally {
-			doc.destroy();
-		}
-	}
-
-	parseWords(raw) {
-		const seen = new Set();
-		return raw
-			.split(/\r?\n/)
-			.map((l) => l.trim().toLowerCase())
-			.filter((l) => /^[a-z][a-z -]*[a-z]$/.test(l))
-			.filter((w) => (seen.has(w) ? false : (seen.add(w), true)));
-	}
-
-	async getWords() {
-		if (this.sourceMode === "file" || this.sourceMode === "pdf") {
-			if (!this.selectedFile) return [];
-			const f = this.app.vault.getFileByPath(this.selectedFile);
-			if (!f) return [];
-			if (this.sourceMode === "pdf") {
-				try {
-					return await this.readPdfWords(f);
-				} catch (e) {
-					console.error("Word Weave: PDF 解析失败", e);
-					new Notice("PDF 解析失败：" + (e instanceof Error ? e.message : String(e)));
-					return [];
-				}
-			}
-			return this.parseWords(await this.app.vault.cachedRead(f));
-		}
-		return this.parseWords(this.pastedText);
-	}
-
-	updateCountLabel() {
-		if (!this.countTextEl) return;
-		void this.getWords().then((words) => {
-			const total = words.length;
-			const n = Math.min(this.wordCount, Math.max(total, 5));
-			this.countTextEl.setText(
-				total > 0 ? `（已导入 ${total} 词，将使用 ${n} 词）` : "（等待输入单词…）"
-			);
-		});
-		this.updateLengthConstraints();
-	}
-
-	/** 数量↔长度软约束：每个目标词约 10 词上下文，保证文章正常即可，下限 100、上限 800 */
-	minLength() {
-		return Math.min(800, Math.max(100, Math.ceil((this.wordCount * 10) / 10) * 10));
-	}
-
-	updateLengthHint() {
-		if (!this.lengthHintEl) return;
-		const per = Math.round(this.targetLength / Math.max(this.wordCount, 1));
-		this.lengthHintEl.setText(`（${this.targetLength} 词 · 每词约 ${per} 词上下文）`);
-	}
-
-	updateLengthConstraints() {
-		if (!this.lengthSlider) return;
-		const min = this.minLength();
-		this.lengthSlider.setLimits(min, 800, 10);
-		if (this.targetLength < min) {
-			this.targetLength = min;
-			this.lengthSlider.setValue(min);
-		}
-		this.updateLengthHint();
-	}
-
-	/** 逐级创建目录（支持 a/b/c），返回规范化路径 */
-	async ensureFolder(folder) {
-		const norm = normalizePath(folder);
-		let cur = "";
-		for (const part of norm.split("/").filter(Boolean)) {
-			cur = cur ? `${cur}/${part}` : part;
-			if (!this.app.vault.getAbstractFileByPath(cur)) {
-				await this.app.vault.createFolder(cur);
-			}
-		}
-		return norm;
-	}
-
-	/** 生成不重名的笔记文件：时间戳精确到秒，仍冲突时追加 -2、-3… */
-	async createNoteFile(content) {
-		const folder = await this.ensureFolder(this.plugin.settings.noteFolder);
-		const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
-		const base = `${folder}/${noteTitleFor(this.translation)}-${stamp}`;
-		let path = normalizePath(`${base}.md`);
-		for (let i = 2; this.app.vault.getAbstractFileByPath(path); i++) {
-			path = normalizePath(`${base}-${i}.md`);
-		}
-		return this.app.vault.create(path, content);
-	}
-
-	setBusy(busy, status = "") {
-		this.busy = busy;
-		this.submitBtn.disabled = busy;
-		this.submitBtn.setText(busy ? "生成中…" : "生成文章");
-		this.submitBtn.toggleClass("ww-loading", busy);
-		this.statusEl.setText(status);
-	}
-
-	showError(msg) {
-		this.errorEl.setText(msg);
-		this.errorEl.show();
-	}
-
-	async onSubmit() {
-		if (this.busy) return;
-		this.errorEl.hide();
-
-		const words = (await this.getWords()).slice(0, this.wordCount);
-		if (words.length < 5) {
-			this.showError("有效单词不足 5 个。请检查格式：每行一个英文单词。");
-			return;
-		}
-
-		const opts = {
-			words,
-			difficulty: this.difficulty,
-			targetLength: this.targetLength,
-			style: this.style,
-			translation: this.translation,
-			includePlain: this.includePlain,
-		};
-
-		this.setBusy(true, "准备生成…");
-		try {
-			const result = await generateArticle(opts, this.plugin.settings, (s) =>
-				this.statusEl.setText(s)
-			);
-			const noteContent = buildNote(opts, result);
-			const file = await this.createNoteFile(noteContent);
-
-			new Notice(`已生成：${file.basename}（${words.length} 词，${result.model}）`);
-			this.close();
-			await this.app.workspace.getLeaf("tab").openFile(file);
-		} catch (e) {
-			this.showError(e instanceof Error ? e.message : String(e));
-		} finally {
-			this.setBusy(false);
-		}
-	}
-
-	onClose() {
-		this.contentEl.empty();
-	}
-
-	/** API 状态栏：绿点=已配置 / 黄点=Mock；「配置」按钮展开服务商+Key 面板 */
-	renderApiSection(container) {
-		const s = this.plugin.settings;
-		const box = container.createDiv("ww-api");
-
-		const row = box.createDiv("ww-api-row");
-		const dot = row.createSpan("ww-api-dot");
-		const statusSpan = row.createSpan("ww-api-status");
-		const toggleBtn = row.createEl("button", { text: "配置 API", cls: "ww-api-toggle" });
-
-		const updateStatus = () => {
-			const ok = !s.mockMode && s.apiKey.trim().length > 0;
-			dot.toggleClass("ww-api-ok", ok);
-			dot.toggleClass("ww-api-mock", !ok);
-			const host = s.baseUrl.replace(/^https?:\/\//, "").split("/")[0];
-			statusSpan.setText(ok ? `${s.model} · ${host}` : "未配置 API，当前使用 Mock 假数据");
-		};
-		updateStatus();
-
-		const panel = box.createDiv("ww-api-panel");
-		panel.hide();
-		let panelOpen = false;
-		toggleBtn.addEventListener("click", () => {
-			panelOpen = !panelOpen;
-			if (panelOpen) panel.show(); else panel.hide();
-			toggleBtn.setText(panelOpen ? "收起" : "配置 API");
-		});
-
-		new Setting(panel)
-			.setName("服务商")
-			.setDesc("选择预设自动填充接口地址和模型；自定义请在设置页修改")
-			.addDropdown((d) => {
-				PROVIDER_PRESETS.forEach((p, i) => d.addOption(String(i), p.name));
-				d.addOption("custom", "自定义");
-				const idx = PROVIDER_PRESETS.findIndex(
-					(p) => p.baseUrl === s.baseUrl && p.model === s.model
-				);
-				d.setValue(idx >= 0 ? String(idx) : "custom");
-				d.onChange(async (v) => {
-					if (v === "custom") return;
-					const p = PROVIDER_PRESETS[Number(v)];
-					s.baseUrl = p.baseUrl;
-					s.model = p.model;
-					await this.plugin.saveSettings();
-					updateStatus();
-				});
-			});
-
-		new Setting(panel)
-			.setName("API Key")
-			.setDesc("即输即存，仅保存在本库插件 data.json；需与上方服务商对应")
-			.addText((t) => {
-				t.inputEl.type = "password";
-				t.setPlaceholder("sk-…")
-					.setValue(s.apiKey)
-					.onChange(async (v) => {
-						s.apiKey = v.trim();
-						await this.plugin.saveSettings();
-						updateStatus();
-					});
-			});
-	}
-}
-
-/* ═══════════════ settings.ts · 设置页 ═══════════════ */
-
-/* 服务商预设：一键填充 baseUrl + model（API key 仍需填对应服务商的） */
-const PROVIDER_PRESETS = [
-	{ name: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat", note: "便宜稳定，支持 JSON 输出" },
-	{ name: "Kimi（高速）", baseUrl: "https://api.kimi.com/coding/v1", model: "kimi-for-coding-highspeed", note: "实测约 45s 出文；勿选 kimi-for-coding（极慢易超时）" },
-	{ name: "OpenAI", baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini", note: "官方端点，需可直连网络" },
+// src/settings.ts
+var import_obsidian2 = require("obsidian");
+var PROVIDER_PRESETS = [
+  {
+    name: "DeepSeek",
+    baseUrl: "https://api.deepseek.com/v1",
+    model: "deepseek-chat",
+    note: "\u4FBF\u5B9C\u7A33\u5B9A\uFF0C\u652F\u6301 JSON \u8F93\u51FA"
+  },
+  {
+    name: "Kimi\uFF08\u9AD8\u901F\uFF09",
+    baseUrl: "https://api.kimi.com/coding/v1",
+    model: "kimi-for-coding-highspeed",
+    note: "\u5B9E\u6D4B\u7EA6 45s \u51FA\u6587\uFF1B\u52FF\u9009 kimi-for-coding\uFF08\u6781\u6162\u6613\u8D85\u65F6\uFF09"
+  },
+  {
+    name: "OpenAI",
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-4o-mini",
+    note: "\u5B98\u65B9\u7AEF\u70B9\uFF0C\u9700\u53EF\u76F4\u8FDE\u7F51\u7EDC"
+  }
 ];
+var WordWeaveSettingTab = class extends import_obsidian2.PluginSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+  display() {
+    const { containerEl } = this;
+    containerEl.empty();
+    new import_obsidian2.Setting(containerEl).setName("LLM API\uFF08OpenAI \u517C\u5BB9\uFF09").setHeading();
+    containerEl.createEl("p", {
+      cls: "ww-settings-hint",
+      text: "\u672A\u914D\u7F6E API key \u65F6\u81EA\u52A8\u4F7F\u7528\u5185\u7F6E Mock \u751F\u6210\u5668\uFF0C\u53EF\u5148\u4F53\u9A8C\u5B8C\u6574\u6D41\u7A0B\u3002\u63A8\u8350 DeepSeek\uFF1A\u4FBF\u5B9C\u4E14\u652F\u6301 JSON \u8F93\u51FA\u3002"
+    });
+    const presetSetting = new import_obsidian2.Setting(containerEl).setName("\u670D\u52A1\u5546\u9884\u8BBE").setDesc("\u4E00\u952E\u586B\u5145 Base URL \u548C\u6A21\u578B\u540D\uFF1BAPI Key \u4ECD\u9700\u586B\u5199\u5BF9\u5E94\u670D\u52A1\u5546\u7684 key\u3002");
+    for (const p of PROVIDER_PRESETS) {
+      presetSetting.addButton(
+        (b) => b.setButtonText(p.name).onClick(async () => {
+          this.plugin.settings.baseUrl = p.baseUrl;
+          this.plugin.settings.model = p.model;
+          await this.plugin.saveSettings();
+          this.display();
+        })
+      );
+    }
+    containerEl.createEl("p", {
+      cls: "ww-settings-hint",
+      text: "\u9884\u8BBE\u8BF4\u660E\uFF1A" + PROVIDER_PRESETS.map((p) => `${p.name} \u2014 ${p.note}`).join("\uFF1B")
+    });
+    new import_obsidian2.Setting(containerEl).setName("API Key").setDesc("\u4EC5\u4FDD\u5B58\u5728\u672C\u5E93 .obsidian/plugins/word-weave/data.json").addText((t) => {
+      t.inputEl.type = "password";
+      t.setPlaceholder("sk-\u2026").setValue(this.plugin.settings.apiKey).onChange(async (v) => {
+        this.plugin.settings.apiKey = v.trim();
+        await this.plugin.saveSettings();
+      });
+    });
+    new import_obsidian2.Setting(containerEl).setName("Base URL").setDesc("OpenAI \u517C\u5BB9\u7AEF\u70B9\uFF0C\u4E0D\u542B /chat/completions").addText(
+      (t) => t.setPlaceholder("https://api.deepseek.com/v1").setValue(this.plugin.settings.baseUrl).onChange(async (v) => {
+        this.plugin.settings.baseUrl = v.trim() || "https://api.deepseek.com/v1";
+        await this.plugin.saveSettings();
+      })
+    );
+    new import_obsidian2.Setting(containerEl).setName("\u6A21\u578B").setDesc("\u5982 deepseek-chat / kimi-for-coding-highspeed / gpt-4o-mini").addText(
+      (t) => t.setPlaceholder("deepseek-chat").setValue(this.plugin.settings.model).onChange(async (v) => {
+        this.plugin.settings.model = v.trim() || "deepseek-chat";
+        await this.plugin.saveSettings();
+      })
+    );
+    new import_obsidian2.Setting(containerEl).setName("\u5F3A\u5236 Mock \u6A21\u5F0F").setDesc("\u5F00\u542F\u540E\u5373\u4F7F\u5DF2\u914D\u7F6E API \u4E5F\u4F7F\u7528\u5047\u6570\u636E\uFF0C\u7528\u4E8E\u8C03\u8BD5 UI").addToggle(
+      (t) => t.setValue(this.plugin.settings.mockMode).onChange(async (v) => {
+        this.plugin.settings.mockMode = v;
+        await this.plugin.saveSettings();
+      })
+    );
+    new import_obsidian2.Setting(containerEl).setName("\u8F93\u51FA").setHeading();
+    new import_obsidian2.Setting(containerEl).setName("\u7B14\u8BB0\u4FDD\u5B58\u76EE\u5F55").addText(
+      (t) => t.setPlaceholder("WordWeave").setValue(this.plugin.settings.noteFolder).onChange(async (v) => {
+        this.plugin.settings.noteFolder = v.trim() || "WordWeave";
+        await this.plugin.saveSettings();
+      })
+    );
+  }
+};
 
-class WordWeaveSettingTab extends PluginSettingTab {
-	constructor(app, plugin) {
-		super(app, plugin);
-		this.plugin = plugin;
-	}
-
-	display() {
-		const { containerEl } = this;
-		containerEl.empty();
-
-		new Setting(containerEl).setName("LLM API（OpenAI 兼容）").setHeading();
-		containerEl.createEl("p", {
-			cls: "ww-settings-hint",
-			text: "未配置 API key 时自动使用内置 Mock 生成器，可先体验完整流程。推荐 DeepSeek：便宜且支持 JSON 输出。",
-		});
-
-		const presetSetting = new Setting(containerEl)
-			.setName("服务商预设")
-			.setDesc("一键填充 Base URL 和模型名；API Key 仍需填写对应服务商的 key。");
-		for (const p of PROVIDER_PRESETS) {
-			presetSetting.addButton((b) =>
-				b.setButtonText(p.name).onClick(async () => {
-					this.plugin.settings.baseUrl = p.baseUrl;
-					this.plugin.settings.model = p.model;
-					await this.plugin.saveSettings();
-					this.display(); // 刷新输入框显示
-				})
-			);
-		}
-		containerEl.createEl("p", {
-			cls: "ww-settings-hint",
-			text: "预设说明：" + PROVIDER_PRESETS.map((p) => `${p.name} — ${p.note}`).join("；"),
-		});
-
-		new Setting(containerEl)
-			.setName("API Key")
-			.setDesc("仅保存在本库 .obsidian/plugins/word-weave/data.json")
-			.addText((t) => {
-				t.inputEl.type = "password";
-				t.setPlaceholder("sk-…")
-					.setValue(this.plugin.settings.apiKey)
-					.onChange(async (v) => {
-						this.plugin.settings.apiKey = v.trim();
-						await this.plugin.saveSettings();
-					});
-			});
-
-		new Setting(containerEl)
-			.setName("Base URL")
-			.setDesc("OpenAI 兼容端点，不含 /chat/completions")
-			.addText((t) =>
-				t
-					.setPlaceholder("https://api.deepseek.com/v1")
-					.setValue(this.plugin.settings.baseUrl)
-					.onChange(async (v) => {
-						this.plugin.settings.baseUrl = v.trim() || "https://api.deepseek.com/v1";
-						await this.plugin.saveSettings();
-					})
-			);
-
-		new Setting(containerEl)
-			.setName("模型")
-			.setDesc("如 deepseek-chat / kimi-for-coding-highspeed / gpt-4o-mini")
-			.addText((t) =>
-				t
-					.setPlaceholder("deepseek-chat")
-					.setValue(this.plugin.settings.model)
-					.onChange(async (v) => {
-						this.plugin.settings.model = v.trim() || "deepseek-chat";
-						await this.plugin.saveSettings();
-					})
-			);
-
-		new Setting(containerEl)
-			.setName("强制 Mock 模式")
-			.setDesc("开启后即使已配置 API 也使用假数据，用于调试 UI")
-			.addToggle((t) =>
-				t.setValue(this.plugin.settings.mockMode).onChange(async (v) => {
-					this.plugin.settings.mockMode = v;
-					await this.plugin.saveSettings();
-				})
-			);
-
-		new Setting(containerEl).setName("输出").setHeading();
-		new Setting(containerEl)
-			.setName("笔记保存目录")
-			.addText((t) =>
-				t
-					.setPlaceholder("WordWeave")
-					.setValue(this.plugin.settings.noteFolder)
-					.onChange(async (v) => {
-						this.plugin.settings.noteFolder = v.trim() || "WordWeave";
-						await this.plugin.saveSettings();
-					})
-			);
-	}
+// src/modal.ts
+var MAX_WORDS_PER_RUN = 40;
+var PDF_POS_TAGS = /* @__PURE__ */ new Set([
+  "n",
+  "v",
+  "vt",
+  "vi",
+  "adj",
+  "adv",
+  "ad",
+  "prep",
+  "conj",
+  "pron",
+  "num",
+  "art",
+  "aux",
+  "int",
+  "abbr",
+  "pl",
+  "sb",
+  "sth",
+  "us",
+  "uk",
+  "etc",
+  "eg",
+  "ie",
+  "phr",
+  "pp",
+  "pt",
+  "c",
+  "u",
+  "a",
+  "an",
+  "the"
+]);
+function parsePdfVocab(raw) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const clean = line.trim().replace(/^(\d+[\.、\):]?|[-•·*])\s*/, "");
+    const m = clean.match(/^([A-Za-z][A-Za-z-]{1,25})(?![A-Za-z])/);
+    if (!m)
+      continue;
+    const w = m[1].toLowerCase();
+    if (PDF_POS_TAGS.has(w) || seen.has(w))
+      continue;
+    seen.add(w);
+    out.push(w);
+  }
+  return out;
 }
+var WordWeaveModal = class extends import_obsidian3.Modal {
+  constructor(app, plugin) {
+    super(app);
+    // 表单状态
+    this.sourceMode = "paste";
+    this.pastedText = "";
+    this.selectedFile = "";
+    /** PDF 提取缓存：避免每次刷新计数都重解析整个 PDF */
+    this.pdfCache = null;
+    this.wordCount = 15;
+    this.difficulty = 5.5;
+    this.targetLength = 300;
+    this.style = "narrative";
+    this.translation = "zh";
+    this.includePlain = true;
+    this.busy = false;
+    this.plugin = plugin;
+  }
+  onOpen() {
+    const { contentEl } = this;
+    contentEl.addClass("ww-modal");
+    contentEl.createEl("h2", { text: "\u7EC7\u8BCD\u6210\u6587", cls: "ww-title" });
+    contentEl.createEl("p", {
+      text: "\u628A\u8981\u80CC\u7684\u5355\u8BCD\u7F16\u6210\u4E00\u7BC7\u6587\u7AE0\uFF0C\u5728\u8BED\u5883\u91CC\u5B66\u4F1A\u7528\u6CD5\u3002",
+      cls: "ww-subtitle"
+    });
+    this.renderApiSection(contentEl);
+    const allFiles = this.app.vault.getFiles();
+    const txtFiles = allFiles.filter((f) => f.extension === "txt").map((f) => f.path);
+    const pdfFiles = allFiles.filter((f) => f.extension === "pdf").map((f) => f.path);
+    new import_obsidian3.Setting(contentEl).setName("\u5355\u8BCD\u6765\u6E90").setDesc("\u7C98\u8D34\u5355\u8BCD\uFF0C\u6216\u9009\u62E9\u5E93\u4E2D\u7684 txt / PDF \u8BCD\u8868\uFF08PDF \u81EA\u52A8\u63D0\u53D6\u6BCF\u884C\u9996\u4E2A\u82F1\u6587\u5355\u8BCD\uFF09").addDropdown(
+      (d) => d.addOption("paste", "\u76F4\u63A5\u7C98\u8D34").addOption("file", "\u5E93\u5185 txt \u6587\u4EF6").addOption("pdf", "\u5E93\u5185 PDF \u6587\u4EF6").setValue(this.sourceMode).onChange((v) => {
+        this.sourceMode = v;
+        this.renderSourceSection(sourceContainer, txtFiles, pdfFiles);
+        this.updateCountLabel();
+      })
+    );
+    const sourceContainer = contentEl.createDiv("ww-source");
+    this.renderSourceSection(sourceContainer, txtFiles, pdfFiles);
+    const countSetting = new import_obsidian3.Setting(contentEl).setName("\u80CC\u8BF5\u6570\u91CF").setDesc(`\u53D6\u8BCD\u8868\u524D N \u4E2A\u8BCD\uFF08\u5355\u6B21\u6700\u591A ${MAX_WORDS_PER_RUN} \u4E2A\uFF09`).addSlider(
+      (s) => s.setLimits(5, MAX_WORDS_PER_RUN, 1).setValue(this.wordCount).setDynamicTooltip().onChange((v) => {
+        this.wordCount = v;
+        this.updateCountLabel();
+      })
+    );
+    this.countTextEl = countSetting.descEl.createSpan(" ww-count-hint");
+    const bandOptions = {};
+    for (let b = 4; b <= 9; b += 0.5) {
+      bandOptions[b.toFixed(1)] = `\u96C5\u601D ${b.toFixed(1)}${b === 5.5 ? "\uFF08\u63A8\u8350\uFF09" : ""}`;
+    }
+    new import_obsidian3.Setting(contentEl).setName("\u751F\u6210\u96BE\u5EA6\uFF08\u96C5\u601D\u542C\u529B\uFF09").setDesc("\u751F\u6210\u8BE5\u5206\u6570\u80FD\u542C\u61C2\u3001\u7565\u96BE\u4E00\u70B9\u7684\u6587\u7AE0\uFF08\u53EF\u7406\u89E3\u8F93\u5165 i+1\uFF09").addDropdown(
+      (d) => d.addOptions(bandOptions).setValue(this.difficulty.toFixed(1)).onChange((v) => this.difficulty = Number(v))
+    );
+    const lengthSetting = new import_obsidian3.Setting(contentEl).setName("\u6587\u7AE0\u957F\u5EA6").setDesc("\u62D6\u52A8\u8C03\u6574\u76EE\u6807\u82F1\u6587\u8BCD\u6570\uFF0810 \u8BCD\u4E00\u6863\uFF09\uFF0C\u4E0B\u9650\u968F\u80CC\u8BF5\u6570\u91CF\u81EA\u52A8\u63D0\u9AD8").addSlider((s) => {
+      this.lengthSlider = s;
+      s.setLimits(this.minLength(), 800, 10).setValue(this.targetLength).setDynamicTooltip().onChange((v) => {
+        this.targetLength = v;
+        this.updateLengthHint();
+      });
+    });
+    this.lengthHintEl = lengthSetting.descEl.createSpan(" ww-count-hint");
+    new import_obsidian3.Setting(contentEl).setName("\u6587\u4F53").setDesc("\u8BB0\u53D9\u6587\u6700\u9002\u5408\u8BB0\u7528\u6CD5\uFF0C\u8BF4\u660E\u6587\u66F4\u63A5\u8FD1\u8003\u8BD5\u9605\u8BFB").addDropdown(
+      (d) => d.addOptions({
+        narrative: "\u8BB0\u53D9\u6587 \xB7 \u5C0F\u6545\u4E8B",
+        expository: "\u8BF4\u660E\u6587 \xB7 \u8BAE\u8BBA\u6587",
+        journal: "\u65E5\u8BB0 \xB7 \u7B2C\u4E00\u4EBA\u79F0"
+      }).setValue(this.style).onChange((v) => this.style = v)
+    );
+    new import_obsidian3.Setting(contentEl).setName("\u7FFB\u8BD1\u8BED\u8A00").setDesc("\u5728\u6BCF\u6BB5\u82F1\u6587\u4E0B\u65B9\u7ED9\u51FA\u6574\u6BB5\u8BD1\u6587\uFF0C\u5E76\u5728\u7B14\u8BB0\u672B\u5C3E\u63D0\u53D6\u6587\u4E2D\u6709\u5B66\u4E60\u4EF7\u503C\u7684\u77ED\u8BED").addDropdown(
+      (d) => d.addOptions({
+        zh: "\u4E2D\u6587\uFF08\u63A8\u8350\uFF09",
+        en: "English \xB7 \u7B80\u6613\u91CA\u4E49",
+        ja: "\u65E5\u672C\u8A9E",
+        none: "\u4E0D\u7FFB\u8BD1"
+      }).setValue(this.translation).onChange((v) => this.translation = v)
+    );
+    new import_obsidian3.Setting(contentEl).setName("\u9644\u65E0\u6807\u8BB0\u539F\u6587").setDesc("\u7B14\u8BB0\u672B\u5C3E\u518D\u9644\u4E00\u4EFD\u65E0 ==\u9AD8\u4EAE== \u6807\u8BB0\u7684\u7EAF\u82F1\u6587\u539F\u6587\uFF0C\u65B9\u4FBF\u590D\u5236\u5230\u9605\u8BFB/\u542C\u529B\u8F6F\u4EF6").addToggle(
+      (t) => t.setValue(this.includePlain).onChange((v) => this.includePlain = v)
+    );
+    this.errorEl = contentEl.createDiv("ww-error");
+    this.errorEl.hide();
+    this.statusEl = contentEl.createDiv("ww-status");
+    const btnRow = contentEl.createDiv("ww-actions");
+    this.submitBtn = btnRow.createEl("button", {
+      text: "\u751F\u6210\u6587\u7AE0",
+      cls: "mod-cta ww-submit"
+    });
+    this.submitBtn.addEventListener("click", () => void this.onSubmit());
+    this.updateCountLabel();
+    this.updateLengthConstraints();
+  }
+  renderSourceSection(container, txtFiles, pdfFiles) {
+    container.empty();
+    if (this.sourceMode === "paste") {
+      const ta = container.createEl("textarea", {
+        cls: "ww-textarea",
+        attr: { rows: "7", placeholder: "abandon\nability\nparadigm\n\u2026\uFF08\u6BCF\u884C\u4E00\u4E2A\u5355\u8BCD\uFF09" }
+      });
+      ta.value = this.pastedText;
+      ta.addEventListener("input", () => {
+        this.pastedText = ta.value;
+        this.updateCountLabel();
+      });
+      return;
+    }
+    const files = this.sourceMode === "pdf" ? pdfFiles : txtFiles;
+    if (files.length === 0) {
+      container.createEl("p", {
+        cls: "ww-empty",
+        text: this.sourceMode === "pdf" ? "\u5E93\u91CC\u8FD8\u6CA1\u6709 PDF \u6587\u4EF6\u3002\u628A\u8BCD\u8868 PDF \u590D\u5236\u8FDB\u5E93\u540E\u91CD\u5F00\u6B64\u7A97\u53E3\u3002" : "\u5E93\u91CC\u8FD8\u6CA1\u6709 txt \u6587\u4EF6\u3002\u628A\u8BCD\u8868\uFF08\u5982 programmer_vocab_800.txt\uFF09\u590D\u5236\u5230\u5E93\u6839\u76EE\u5F55\u540E\u91CD\u5F00\u6B64\u7A97\u53E3\u3002"
+      });
+      return;
+    }
+    new import_obsidian3.Setting(container).setName("\u8BCD\u8868\u6587\u4EF6").addDropdown((d) => {
+      files.forEach((p) => d.addOption(p, p));
+      d.setValue(this.selectedFile || files[0]);
+      this.selectedFile = d.getValue();
+      d.onChange((v) => {
+        this.selectedFile = v;
+        this.updateCountLabel();
+      });
+    });
+  }
+  /** PDF 词表提取：每页 getTextContent 拼成文本，取每行首个英文词（跳过词性缩写），去重 */
+  async readPdfWords(f) {
+    if (this.pdfCache && this.pdfCache.path === f.path && this.pdfCache.mtime === f.stat.mtime) {
+      return this.pdfCache.words;
+    }
+    const pdfjs = await (0, import_obsidian3.loadPdfJs)();
+    const buf = await this.app.vault.readBinary(f);
+    const doc = await pdfjs.getDocument({ data: buf }).promise;
+    try {
+      let raw = "";
+      for (let i = 1; i <= doc.numPages; i++) {
+        const page = await doc.getPage(i);
+        const tc = await page.getTextContent();
+        raw += tc.items.map((it) => it.str + (it.hasEOL ? "\n" : " ")).join("") + "\n";
+      }
+      const words = parsePdfVocab(raw);
+      this.pdfCache = { path: f.path, mtime: f.stat.mtime, words };
+      return words;
+    } finally {
+      void doc.destroy();
+    }
+  }
+  parseWords(raw) {
+    const seen = /* @__PURE__ */ new Set();
+    return raw.split(/\r?\n/).map((l) => l.trim().toLowerCase()).filter((l) => /^[a-z][a-z -]*[a-z]$/.test(l)).filter((w) => seen.has(w) ? false : (seen.add(w), true));
+  }
+  async getWords() {
+    if (this.sourceMode === "file" || this.sourceMode === "pdf") {
+      if (!this.selectedFile)
+        return [];
+      const f = this.app.vault.getFileByPath(this.selectedFile);
+      if (!f)
+        return [];
+      if (this.sourceMode === "pdf") {
+        try {
+          return await this.readPdfWords(f);
+        } catch (e) {
+          console.error("Word Weave: PDF \u89E3\u6790\u5931\u8D25", e);
+          new import_obsidian3.Notice("PDF \u89E3\u6790\u5931\u8D25\uFF1A" + (e instanceof Error ? e.message : String(e)));
+          return [];
+        }
+      }
+      return this.parseWords(await this.app.vault.cachedRead(f));
+    }
+    return this.parseWords(this.pastedText);
+  }
+  updateCountLabel() {
+    if (!this.countTextEl)
+      return;
+    void this.getWords().then((words) => {
+      const total = words.length;
+      const n = Math.min(this.wordCount, Math.max(total, 5));
+      this.countTextEl.setText(
+        total > 0 ? `\uFF08\u5DF2\u5BFC\u5165 ${total} \u8BCD\uFF0C\u5C06\u4F7F\u7528 ${n} \u8BCD\uFF09` : "\uFF08\u7B49\u5F85\u8F93\u5165\u5355\u8BCD\u2026\uFF09"
+      );
+    });
+    this.updateLengthConstraints();
+  }
+  /** 数量↔长度软约束：每个目标词约 10 词上下文，保证文章正常即可，下限 100、上限 800 */
+  minLength() {
+    return Math.min(800, Math.max(100, Math.ceil(this.wordCount * 10 / 10) * 10));
+  }
+  updateLengthHint() {
+    if (!this.lengthHintEl)
+      return;
+    const per = Math.round(this.targetLength / Math.max(this.wordCount, 1));
+    this.lengthHintEl.setText(`\uFF08${this.targetLength} \u8BCD \xB7 \u6BCF\u8BCD\u7EA6 ${per} \u8BCD\u4E0A\u4E0B\u6587\uFF09`);
+  }
+  updateLengthConstraints() {
+    if (!this.lengthSlider)
+      return;
+    const min = this.minLength();
+    this.lengthSlider.setLimits(min, 800, 10);
+    if (this.targetLength < min) {
+      this.targetLength = min;
+      this.lengthSlider.setValue(min);
+    }
+    this.updateLengthHint();
+  }
+  /** 逐级创建目录（支持 a/b/c），返回规范化路径 */
+  async ensureFolder(folder) {
+    const norm = (0, import_obsidian3.normalizePath)(folder);
+    let cur = "";
+    for (const part of norm.split("/").filter(Boolean)) {
+      cur = cur ? `${cur}/${part}` : part;
+      if (!this.app.vault.getAbstractFileByPath(cur)) {
+        await this.app.vault.createFolder(cur);
+      }
+    }
+    return norm;
+  }
+  /** 生成不重名的笔记文件：时间戳精确到秒，仍冲突时追加 -2、-3… */
+  async createNoteFile(content) {
+    const folder = await this.ensureFolder(this.plugin.settings.noteFolder);
+    const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:T]/g, "-").slice(0, 19);
+    const base = `${folder}/${noteTitleFor(this.translation)}-${stamp}`;
+    let path = (0, import_obsidian3.normalizePath)(`${base}.md`);
+    for (let i = 2; this.app.vault.getAbstractFileByPath(path); i++) {
+      path = (0, import_obsidian3.normalizePath)(`${base}-${i}.md`);
+    }
+    return this.app.vault.create(path, content);
+  }
+  setBusy(busy, status = "") {
+    this.busy = busy;
+    this.submitBtn.disabled = busy;
+    this.submitBtn.setText(busy ? "\u751F\u6210\u4E2D\u2026" : "\u751F\u6210\u6587\u7AE0");
+    this.submitBtn.toggleClass("ww-loading", busy);
+    this.statusEl.setText(status);
+  }
+  showError(msg) {
+    this.errorEl.setText(msg);
+    this.errorEl.show();
+  }
+  async onSubmit() {
+    if (this.busy)
+      return;
+    this.errorEl.hide();
+    const words = (await this.getWords()).slice(0, this.wordCount);
+    if (words.length < 5) {
+      this.showError("\u6709\u6548\u5355\u8BCD\u4E0D\u8DB3 5 \u4E2A\u3002\u8BF7\u68C0\u67E5\u683C\u5F0F\uFF1A\u6BCF\u884C\u4E00\u4E2A\u82F1\u6587\u5355\u8BCD\u3002");
+      return;
+    }
+    const opts = {
+      words,
+      difficulty: this.difficulty,
+      targetLength: this.targetLength,
+      style: this.style,
+      translation: this.translation,
+      includePlain: this.includePlain
+    };
+    this.setBusy(true, "\u51C6\u5907\u751F\u6210\u2026");
+    try {
+      const result = await generateArticle(
+        opts,
+        this.plugin.settings,
+        (s) => this.statusEl.setText(s)
+      );
+      const noteContent = buildNote(opts, result);
+      const file = await this.createNoteFile(noteContent);
+      new import_obsidian3.Notice(`\u5DF2\u751F\u6210\uFF1A${file.basename}\uFF08${words.length} \u8BCD\uFF0C${result.model}\uFF09`);
+      this.close();
+      await this.app.workspace.getLeaf("tab").openFile(file);
+    } catch (e) {
+      this.showError(e instanceof Error ? e.message : String(e));
+    } finally {
+      this.setBusy(false);
+    }
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+  /** API 状态栏：绿点=已配置 / 黄点=Mock；「配置」按钮展开服务商+Key 面板 */
+  renderApiSection(container) {
+    const s = this.plugin.settings;
+    const box = container.createDiv("ww-api");
+    const row = box.createDiv("ww-api-row");
+    const dot = row.createSpan("ww-api-dot");
+    const statusSpan = row.createSpan("ww-api-status");
+    const toggleBtn = row.createEl("button", { text: "\u914D\u7F6E API", cls: "ww-api-toggle" });
+    const updateStatus = () => {
+      const ok = !s.mockMode && s.apiKey.trim().length > 0;
+      dot.toggleClass("ww-api-ok", ok);
+      dot.toggleClass("ww-api-mock", !ok);
+      const host = s.baseUrl.replace(/^https?:\/\//, "").split("/")[0];
+      statusSpan.setText(ok ? `${s.model} \xB7 ${host}` : "\u672A\u914D\u7F6E API\uFF0C\u5F53\u524D\u4F7F\u7528 Mock \u5047\u6570\u636E");
+    };
+    updateStatus();
+    const panel = box.createDiv("ww-api-panel");
+    panel.hide();
+    let panelOpen = false;
+    toggleBtn.addEventListener("click", () => {
+      panelOpen = !panelOpen;
+      if (panelOpen)
+        panel.show();
+      else
+        panel.hide();
+      toggleBtn.setText(panelOpen ? "\u6536\u8D77" : "\u914D\u7F6E API");
+    });
+    new import_obsidian3.Setting(panel).setName("\u670D\u52A1\u5546").setDesc("\u9009\u62E9\u9884\u8BBE\u81EA\u52A8\u586B\u5145\u63A5\u53E3\u5730\u5740\u548C\u6A21\u578B\uFF1B\u81EA\u5B9A\u4E49\u8BF7\u5728\u8BBE\u7F6E\u9875\u4FEE\u6539").addDropdown((d) => {
+      PROVIDER_PRESETS.forEach((p, i) => d.addOption(String(i), p.name));
+      d.addOption("custom", "\u81EA\u5B9A\u4E49");
+      const idx = PROVIDER_PRESETS.findIndex(
+        (p) => p.baseUrl === s.baseUrl && p.model === s.model
+      );
+      d.setValue(idx >= 0 ? String(idx) : "custom");
+      d.onChange(async (v) => {
+        if (v === "custom")
+          return;
+        const p = PROVIDER_PRESETS[Number(v)];
+        s.baseUrl = p.baseUrl;
+        s.model = p.model;
+        await this.plugin.saveSettings();
+        updateStatus();
+      });
+    });
+    new import_obsidian3.Setting(panel).setName("API Key").setDesc("\u5373\u8F93\u5373\u5B58\uFF0C\u4EC5\u4FDD\u5B58\u5728\u672C\u5E93\u63D2\u4EF6 data.json\uFF1B\u9700\u4E0E\u4E0A\u65B9\u670D\u52A1\u5546\u5BF9\u5E94").addText((t) => {
+      t.inputEl.type = "password";
+      t.setPlaceholder("sk-\u2026").setValue(s.apiKey).onChange(async (v) => {
+        s.apiKey = v.trim();
+        await this.plugin.saveSettings();
+        updateStatus();
+      });
+    });
+  }
+};
 
-/* ═══════════════ main.ts · 入口 ═══════════════ */
-
-module.exports = class WordWeavePlugin extends Plugin {
-	async onload() {
-		await this.loadSettings();
-
-		this.addRibbonIcon("book-open-text", "织词成文：生成单词文章", () => {
-			new WordWeaveModal(this.app, this).open();
-		});
-
-		this.addCommand({
-			id: "open-generator",
-			name: "生成单词文章",
-			callback: () => new WordWeaveModal(this.app, this).open(),
-		});
-
-		this.addSettingTab(new WordWeaveSettingTab(this.app, this));
-	}
-
-	async loadSettings() {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
-	}
-
-	async saveSettings() {
-		await this.saveData(this.settings);
-	}
+// src/main.ts
+var WordWeavePlugin = class extends import_obsidian4.Plugin {
+  async onload() {
+    await this.loadSettings();
+    this.addRibbonIcon("book-open-text", "\u7EC7\u8BCD\u6210\u6587\uFF1A\u751F\u6210\u5355\u8BCD\u6587\u7AE0", () => {
+      new WordWeaveModal(this.app, this).open();
+    });
+    this.addCommand({
+      id: "open-generator",
+      name: "\u751F\u6210\u5355\u8BCD\u6587\u7AE0",
+      callback: () => new WordWeaveModal(this.app, this).open()
+    });
+    this.addSettingTab(new WordWeaveSettingTab(this.app, this));
+  }
+  async loadSettings() {
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+  }
+  async saveSettings() {
+    await this.saveData(this.settings);
+  }
 };
