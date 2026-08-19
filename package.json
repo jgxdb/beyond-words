@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "node esbuild.config.mjs",
-    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "test": "node test/build-and-run.cjs",
+    "test:smoke": "node test/smoke.cjs"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

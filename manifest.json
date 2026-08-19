@@ -3,7 +3,7 @@
   "name": "Word Weave",
   "version": "1.0.0",
   "minAppVersion": "1.5.7",
-  "description": "Turn a vocabulary list into a graded English article via LLM, with target words highlighted, translations and phrase bank.",
+  "description": "Turn a vocabulary list into a graded English article via LLM, with target words highlighted, translations and phrase bank.",,
   "author": "jgxdb",
   "isDesktopOnly": false,
   "authorUrl": "https://github.com/jgxdb"
