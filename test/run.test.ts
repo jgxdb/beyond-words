@@ -1,4 +1,4 @@
-/* Word Weave 自动化回测：不依赖 Obsidian 运行时，直接测 src 的纯逻辑与生成链路 */
+/* Beyond Words 自动化回测：不依赖 Obsidian 运行时，直接测 src 的纯逻辑与生成链路 */
 import { parsePdfVocab, WordWeaveModal } from "../src/modal";
 import { findMissingWords, generateArticle, buildPrompt } from "../src/generator";
 import { mockGenerate } from "../src/mockGenerator";

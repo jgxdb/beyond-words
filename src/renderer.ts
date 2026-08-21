@@ -151,7 +151,7 @@ export function buildNote(opts: GenerationOptions, result: ArticleResult): strin
 
 	return `---
 created: ${date}
-source: word-weave
+source: beyond-words
 model: ${result.model}
 difficulty: ${opts.difficulty}
 style: ${opts.style}

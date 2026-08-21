@@ -62,7 +62,7 @@ export class WordWeaveModal extends Modal {
 	onOpen() {
 		const { contentEl } = this;
 		contentEl.addClass("ww-modal");
-		contentEl.createEl("h2", { text: "织词成文", cls: "ww-title" });
+		contentEl.createEl("h2", { text: "不止单词", cls: "ww-title" });
 		contentEl.createEl("p", {
 			text: "把要背的单词编成一篇文章，在语境里学会用法。",
 			cls: "ww-subtitle",

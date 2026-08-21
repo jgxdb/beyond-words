@@ -1,4 +1,4 @@
-# Word Weave · 织词成文
+# Beyond Words · 不止单词
 
 Turn a vocabulary list into a graded English article via LLM — every target word appears naturally in context and gets highlighted, with per-paragraph translations and a phrase bank. Learn words in context, not in isolation.
 
@@ -20,7 +20,7 @@ Turn a vocabulary list into a graded English article via LLM — every target wo
 1. Click the ribbon icon (book) or run **"生成单词文章"** from the command palette.
 2. Paste words, or select a word list file from your vault.
 3. Choose count, difficulty, length, style, translation language.
-4. Click **生成文章**. The note is saved to the `WordWeave/` folder and opened automatically.
+4. Click **生成文章**. The note is saved to the `BeyondWords/` folder and opened automatically.
 
 ## API setup
 

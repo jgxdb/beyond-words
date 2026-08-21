@@ -46,5 +46,5 @@ export const DEFAULT_SETTINGS: WordWeaveSettings = {
 	baseUrl: "https://api.deepseek.com/v1",
 	model: "deepseek-chat",
 	mockMode: false,
-	noteFolder: "WordWeave",
+	noteFolder: "BeyondWords",
 };

@@ -2,7 +2,7 @@ import esbuild from "esbuild";
 import process from "process";
 import builtins from "builtin-modules";
 
-const banner = `/* Word Weave - generated bundle, do not edit */`;
+const banner = `/* Beyond Words - generated bundle, do not edit */`;
 const prod = process.argv[2] === "production";
 
 const context = await esbuild.context({

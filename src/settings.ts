@@ -61,7 +61,7 @@ export class WordWeaveSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("API Key")
-			.setDesc("仅保存在本库 .obsidian/plugins/word-weave/data.json")
+			.setDesc("仅保存在本库 .obsidian/plugins/beyond-words/data.json")
 			.addText((t) => {
 				t.inputEl.type = "password";
 				t.setPlaceholder("sk-…")
@@ -113,10 +113,10 @@ export class WordWeaveSettingTab extends PluginSettingTab {
 			.setName("笔记保存目录")
 			.addText((t) =>
 				t
-					.setPlaceholder("WordWeave")
+					.setPlaceholder("BeyondWords")
 					.setValue(this.plugin.settings.noteFolder)
 					.onChange(async (v) => {
-						this.plugin.settings.noteFolder = v.trim() || "WordWeave";
+						this.plugin.settings.noteFolder = v.trim() || "BeyondWords";
 						await this.plugin.saveSettings();
 					})
 			);

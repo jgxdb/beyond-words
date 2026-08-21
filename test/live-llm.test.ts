@@ -12,7 +12,7 @@ async function main() {
 		baseUrl: data.baseUrl ?? "https://api.deepseek.com/v1",
 		model: data.model ?? "deepseek-chat",
 		mockMode: false,
-		noteFolder: "WordWeave",
+		noteFolder: "BeyondWords",
 	};
 	if (!settings.apiKey) { console.error("data.json 里没有 apiKey"); process.exit(2); }
 	console.log(`端点: ${settings.baseUrl} | 模型: ${settings.model} | key: ${settings.apiKey.slice(0, 6)}…`);

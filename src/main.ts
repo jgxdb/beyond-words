@@ -9,7 +9,7 @@ export default class WordWeavePlugin extends Plugin {
 	async onload() {
 		await this.loadSettings();
 
-		this.addRibbonIcon("book-open-text", "织词成文：生成单词文章", () => {
+		this.addRibbonIcon("book-open-text", "不止单词：生成单词文章", () => {
 			new WordWeaveModal(this.app, this).open();
 		});
 

@@ -1,4 +1,4 @@
-/* Word Weave - generated bundle, do not edit */
+/* Beyond Words - generated bundle, do not edit */
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -31,7 +31,7 @@ var DEFAULT_SETTINGS = {
   baseUrl: "https://api.deepseek.com/v1",
   model: "deepseek-chat",
   mockMode: false,
-  noteFolder: "WordWeave"
+  noteFolder: "BeyondWords"
 };
 
 // src/modal.ts
@@ -433,7 +433,7 @@ ${result.article}
 ` : "";
   return `---
 created: ${date}
-source: word-weave
+source: beyond-words
 model: ${result.model}
 difficulty: ${opts.difficulty}
 style: ${opts.style}
@@ -511,7 +511,7 @@ var WordWeaveSettingTab = class extends import_obsidian2.PluginSettingTab {
       cls: "ww-settings-hint",
       text: "\u9884\u8BBE\u8BF4\u660E\uFF1A" + PROVIDER_PRESETS.map((p) => `${p.name} \u2014 ${p.note}`).join("\uFF1B")
     });
-    new import_obsidian2.Setting(containerEl).setName("API Key").setDesc("\u4EC5\u4FDD\u5B58\u5728\u672C\u5E93 .obsidian/plugins/word-weave/data.json").addText((t) => {
+    new import_obsidian2.Setting(containerEl).setName("API Key").setDesc("\u4EC5\u4FDD\u5B58\u5728\u672C\u5E93 .obsidian/plugins/beyond-words/data.json").addText((t) => {
       t.inputEl.type = "password";
       t.setPlaceholder("sk-\u2026").setValue(this.plugin.settings.apiKey).onChange(async (v) => {
         this.plugin.settings.apiKey = v.trim();
@@ -538,8 +538,8 @@ var WordWeaveSettingTab = class extends import_obsidian2.PluginSettingTab {
     );
     new import_obsidian2.Setting(containerEl).setName("\u8F93\u51FA").setHeading();
     new import_obsidian2.Setting(containerEl).setName("\u7B14\u8BB0\u4FDD\u5B58\u76EE\u5F55").addText(
-      (t) => t.setPlaceholder("WordWeave").setValue(this.plugin.settings.noteFolder).onChange(async (v) => {
-        this.plugin.settings.noteFolder = v.trim() || "WordWeave";
+      (t) => t.setPlaceholder("BeyondWords").setValue(this.plugin.settings.noteFolder).onChange(async (v) => {
+        this.plugin.settings.noteFolder = v.trim() || "BeyondWords";
         await this.plugin.saveSettings();
       })
     );
@@ -618,7 +618,7 @@ var WordWeaveModal = class extends import_obsidian3.Modal {
   onOpen() {
     const { contentEl } = this;
     contentEl.addClass("ww-modal");
-    contentEl.createEl("h2", { text: "\u7EC7\u8BCD\u6210\u6587", cls: "ww-title" });
+    contentEl.createEl("h2", { text: "\u4E0D\u6B62\u5355\u8BCD", cls: "ww-title" });
     contentEl.createEl("p", {
       text: "\u628A\u8981\u80CC\u7684\u5355\u8BCD\u7F16\u6210\u4E00\u7BC7\u6587\u7AE0\uFF0C\u5728\u8BED\u5883\u91CC\u5B66\u4F1A\u7528\u6CD5\u3002",
       cls: "ww-subtitle"
@@ -930,7 +930,7 @@ var WordWeaveModal = class extends import_obsidian3.Modal {
 var WordWeavePlugin = class extends import_obsidian4.Plugin {
   async onload() {
     await this.loadSettings();
-    this.addRibbonIcon("book-open-text", "\u7EC7\u8BCD\u6210\u6587\uFF1A\u751F\u6210\u5355\u8BCD\u6587\u7AE0", () => {
+    this.addRibbonIcon("book-open-text", "\u4E0D\u6B62\u5355\u8BCD\uFF1A\u751F\u6210\u5355\u8BCD\u6587\u7AE0", () => {
       new WordWeaveModal(this.app, this).open();
     });
     this.addCommand({
