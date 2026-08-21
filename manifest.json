@@ -1,6 +1,6 @@
 {
   "id": "beyond-words",
-  "name": "Beyond Words · 不止单词",
+  "name": "Beyond Words",
   "version": "1.0.0",
   "minAppVersion": "1.5.7",
   "description": "Turn vocabulary lists into graded English passages with an LLM — target words highlighted in context, with translations and a phrase bank. Helps language learners master words through real usage, not rote memorization.",
