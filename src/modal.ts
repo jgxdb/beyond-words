@@ -19,7 +19,7 @@ export function parsePdfVocab(raw: string): string[] {
 	const seen = new Set<string>();
 	const out: string[] = [];
 	for (const line of raw.split(/\r?\n/)) {
-		const clean = line.trim().replace(/^(\d+[\.、\):]?|[-•·*])\s*/, "");
+		const clean = line.trim().replace(/^(\d+[.、):]?|[-•·*])\s*/, "");
 		const m = clean.match(/^([A-Za-z][A-Za-z-]{1,25})(?![A-Za-z])/);
 		if (!m) continue;
 		const w = m[1].toLowerCase();
@@ -28,6 +28,26 @@ export function parsePdfVocab(raw: string): string[] {
 		out.push(w);
 	}
 	return out;
+}
+
+/** PDF.js 最小类型声明：loadPdfJs() 返回 Obsidian 内置的 pdfjs-dist，官方未导出类型 */
+interface PdfTextItem {
+	str: string;
+	hasEOL?: boolean;
+}
+
+interface PdfPage {
+	getTextContent(): Promise<{ items: PdfTextItem[] }>;
+}
+
+interface PdfDocument {
+	numPages: number;
+	getPage(n: number): Promise<PdfPage>;
+	destroy(): Promise<void>;
+}
+
+interface PdfJs {
+	getDocument(opts: { data: ArrayBuffer }): { promise: Promise<PdfDocument> };
 }
 
 export class WordWeaveModal extends Modal {
@@ -47,12 +67,12 @@ export class WordWeaveModal extends Modal {
 	private includePlain = true;
 	private busy = false;
 
-	private countTextEl: HTMLElement;
-	private lengthSlider: SliderComponent;
-	private lengthHintEl: HTMLElement;
-	private statusEl: HTMLElement;
-	private errorEl: HTMLElement;
-	private submitBtn: HTMLButtonElement;
+	private countTextEl: HTMLElement | undefined;
+	private lengthSlider: SliderComponent | undefined;
+	private lengthHintEl: HTMLElement | undefined;
+	private statusEl: HTMLElement | undefined;
+	private errorEl: HTMLElement | undefined;
+	private submitBtn: HTMLButtonElement | undefined;
 
 	constructor(app: App, plugin: WordWeavePlugin) {
 		super(app);
@@ -103,7 +123,6 @@ export class WordWeaveModal extends Modal {
 				s
 					.setLimits(5, MAX_WORDS_PER_RUN, 1)
 					.setValue(this.wordCount)
-					.setDynamicTooltip()
 					.onChange((v) => {
 						this.wordCount = v;
 						this.updateCountLabel();
@@ -133,7 +152,6 @@ export class WordWeaveModal extends Modal {
 				this.lengthSlider = s;
 				s.setLimits(this.minLength(), 800, 10)
 					.setValue(this.targetLength)
-					.setDynamicTooltip()
 					.onChange((v) => {
 						this.targetLength = v;
 						this.updateLengthHint();
@@ -222,7 +240,7 @@ export class WordWeaveModal extends Modal {
 		new Setting(container)
 			.setName("词表文件")
 			.addDropdown((d) => {
-				files.forEach((p) => d.addOption(p, p));
+				for (const p of files) d.addOption(p, p);
 				d.setValue(this.selectedFile || files[0]);
 				this.selectedFile = d.getValue();
 				d.onChange((v) => {
@@ -237,17 +255,16 @@ export class WordWeaveModal extends Modal {
 		if (this.pdfCache && this.pdfCache.path === f.path && this.pdfCache.mtime === f.stat.mtime) {
 			return this.pdfCache.words;
 		}
-		const pdfjs = await loadPdfJs();
+		const pdfjs = (await loadPdfJs()) as PdfJs;
 		const buf = await this.app.vault.readBinary(f);
 		const doc = await pdfjs.getDocument({ data: buf }).promise;
 		try {
 			let raw = "";
 			for (let i = 1; i <= doc.numPages; i++) {
 				const page = await doc.getPage(i);
-				// eslint-disable-next-line @typescript-eslint/no-explicit-any
-				const tc: any = await page.getTextContent();
+				const tc = await page.getTextContent();
 				raw += tc.items
-					.map((it: { str: string; hasEOL?: boolean }) => it.str + (it.hasEOL ? "\n" : " "))
+					.map((it) => it.str + (it.hasEOL ? "\n" : " "))
 					.join("") + "\n";
 			}
 			const words = parsePdfVocab(raw);
@@ -287,12 +304,13 @@ export class WordWeaveModal extends Modal {
 	}
 
 	private updateCountLabel() {
-		if (!this.countTextEl) return;
+		const el = this.countTextEl;
+		if (!el) return;
 		// 异步更新总数（文件模式需读库）
 		void this.getWords().then((words) => {
 			const total = words.length;
 			const n = Math.min(this.wordCount, Math.max(total, 5));
-			this.countTextEl.setText(
+			el.setText(
 				total > 0 ? `（已导入 ${total} 词，将使用 ${n} 词）` : "（等待输入单词…）"
 			);
 		});
@@ -348,6 +366,7 @@ export class WordWeaveModal extends Modal {
 
 	private setBusy(busy: boolean, status = "") {
 		this.busy = busy;
+		if (!this.submitBtn || !this.statusEl) return;
 		this.submitBtn.disabled = busy;
 		this.submitBtn.setText(busy ? "生成中…" : "生成文章");
 		this.submitBtn.toggleClass("ww-loading", busy);
@@ -355,13 +374,14 @@ export class WordWeaveModal extends Modal {
 	}
 
 	private showError(msg: string) {
+		if (!this.errorEl) return;
 		this.errorEl.setText(msg);
 		this.errorEl.show();
 	}
 
 	private async onSubmit() {
 		if (this.busy) return;
-		this.errorEl.hide();
+		this.errorEl?.hide();
 
 		const words = (await this.getWords()).slice(0, this.wordCount);
 		if (words.length < 5) {
@@ -381,7 +401,7 @@ export class WordWeaveModal extends Modal {
 		this.setBusy(true, "准备生成…");
 		try {
 			const result = await generateArticle(opts, this.plugin.settings, (s) =>
-				this.statusEl.setText(s)
+				this.statusEl?.setText(s)
 			);
 			const noteContent = buildNote(opts, result);
 			const file = await this.createNoteFile(noteContent);
@@ -432,19 +452,20 @@ export class WordWeaveModal extends Modal {
 			.setName("服务商")
 			.setDesc("选择预设自动填充接口地址和模型；自定义请在设置页修改")
 			.addDropdown((d) => {
-				PROVIDER_PRESETS.forEach((p, i) => d.addOption(String(i), p.name));
+				PROVIDER_PRESETS.forEach((p, i) => {
+					d.addOption(String(i), p.name);
+				});
 				d.addOption("custom", "自定义");
 				const idx = PROVIDER_PRESETS.findIndex(
 					(p) => p.baseUrl === s.baseUrl && p.model === s.model
 				);
 				d.setValue(idx >= 0 ? String(idx) : "custom");
-				d.onChange(async (v) => {
+				d.onChange((v) => {
 					if (v === "custom") return;
 					const p = PROVIDER_PRESETS[Number(v)];
 					s.baseUrl = p.baseUrl;
 					s.model = p.model;
-					await this.plugin.saveSettings();
-					updateStatus();
+					void this.plugin.saveSettings().then(updateStatus);
 				});
 			});
 
@@ -455,10 +476,9 @@ export class WordWeaveModal extends Modal {
 				t.inputEl.type = "password";
 				t.setPlaceholder("sk-…")
 					.setValue(s.apiKey)
-					.onChange(async (v) => {
+					.onChange((v) => {
 						s.apiKey = v.trim();
-						await this.plugin.saveSettings();
-						updateStatus();
+						void this.plugin.saveSettings().then(updateStatus);
 					});
 			});
 	}

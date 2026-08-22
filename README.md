@@ -1,4 +1,6 @@
-# Beyond Words · 不止单词
+# Beyond Words
+
+不止单词 · 织词成文 — an Obsidian plugin.
 
 Turn a vocabulary list into a graded English article via LLM — every target word appears naturally in context and gets highlighted, with per-paragraph translations and a phrase bank. Learn words in context, not in isolation.
 

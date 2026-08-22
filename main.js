@@ -237,22 +237,25 @@ function extractJson(text) {
   if (start === -1 || end === -1)
     throw new Error("LLM \u8FD4\u56DE\u4E2D\u672A\u627E\u5230 JSON");
   const parsed = JSON.parse(t.slice(start, end + 1));
-  if (typeof parsed.article !== "string")
+  if (!parsed || typeof parsed !== "object")
+    throw new Error("LLM \u8FD4\u56DE\u4E0D\u662F JSON \u5BF9\u8C61");
+  const obj = parsed;
+  if (typeof obj.article !== "string")
     throw new Error("LLM \u8FD4\u56DE\u7F3A\u5C11 article \u5B57\u6BB5");
-  const usage = Array.isArray(parsed.usage) ? parsed.usage.filter((u) => u && typeof u.word === "string").map((u) => {
+  const usage = Array.isArray(obj.usage) ? obj.usage.filter((u) => !!u && typeof u.word === "string").map((u) => {
     var _a;
     return { word: u.word, form: String((_a = u.form) != null ? _a : u.word) };
   }) : [];
-  const translations = Array.isArray(parsed.translations) ? parsed.translations.filter((x) => typeof x === "string") : [];
-  const phrases = Array.isArray(parsed.phrases) ? parsed.phrases.filter((p) => p && typeof p.phrase === "string").map((p) => {
+  const translations = Array.isArray(obj.translations) ? obj.translations.filter((x) => typeof x === "string") : [];
+  const phrases = Array.isArray(obj.phrases) ? obj.phrases.filter((p) => !!p && typeof p.phrase === "string").map((p) => {
     var _a;
     return { phrase: p.phrase, meaning: String((_a = p.meaning) != null ? _a : "") };
   }) : [];
-  return { article: parsed.article.trim(), usage, translations, phrases };
+  return { article: obj.article.trim(), usage, translations, phrases };
 }
 var LLM_TIMEOUT_MS = 12e4;
 async function callLLM(settings, prompt) {
-  var _a, _b, _c, _d, _e, _f;
+  var _a, _b, _c, _d, _e;
   const res = await Promise.race([
     (0, import_obsidian.requestUrl)({
       url: `${settings.baseUrl.replace(/\/$/, "")}/chat/completions`,
@@ -283,8 +286,9 @@ async function callLLM(settings, prompt) {
     const detail = (_b = (_a = res.text) == null ? void 0 : _a.slice(0, 300)) != null ? _b : "";
     throw new Error(`API \u8BF7\u6C42\u5931\u8D25 (HTTP ${res.status}): ${detail}`);
   }
-  const content = (_f = (_e = (_d = (_c = res.json) == null ? void 0 : _c.choices) == null ? void 0 : _d[0]) == null ? void 0 : _e.message) == null ? void 0 : _f.content;
-  if (!content)
+  const data = res.json;
+  const content = (_e = (_d = (_c = data == null ? void 0 : data.choices) == null ? void 0 : _c[0]) == null ? void 0 : _d.message) == null ? void 0 : _e.content;
+  if (typeof content !== "string" || !content)
     throw new Error("API \u8FD4\u56DE\u683C\u5F0F\u5F02\u5E38\uFF1A\u7F3A\u5C11 choices[0].message.content");
   return content;
 }
@@ -488,6 +492,52 @@ var WordWeaveSettingTab = class extends import_obsidian2.PluginSettingTab {
     super(app, plugin);
     this.plugin = plugin;
   }
+  /**
+   * 声明式设置定义（Obsidian 1.13+）：让设置项出现在设置搜索结果中。
+   * 实际渲染仍由 display() 负责（兼容 minAppVersion 1.5.7 的旧版客户端），
+   * 两者共用同一份 get/set，数据完全一致。
+   */
+  getSettingDefinitions() {
+    return [
+      {
+        name: "API Key",
+        desc: "\u4EC5\u4FDD\u5B58\u5728\u5F53\u524D\u5E93\u63D2\u4EF6\u914D\u7F6E\u76EE\u5F55\u7684 data.json \u4E2D\uFF1B\u9700\u4E0E\u6240\u9009\u670D\u52A1\u5546\u5BF9\u5E94\u3002",
+        control: { type: "text", key: "apiKey", placeholder: "sk-\u2026" }
+      },
+      {
+        name: "Base URL",
+        desc: "OpenAI \u517C\u5BB9\u7AEF\u70B9\uFF0C\u4E0D\u542B /chat/completions\u3002",
+        control: {
+          type: "text",
+          key: "baseUrl",
+          placeholder: "https://api.deepseek.com/v1"
+        }
+      },
+      {
+        name: "\u6A21\u578B",
+        desc: "\u5982 deepseek-chat / kimi-for-coding-highspeed / gpt-4o-mini\u3002",
+        control: { type: "text", key: "model", placeholder: "deepseek-chat" }
+      },
+      {
+        name: "\u5F3A\u5236 Mock \u6A21\u5F0F",
+        desc: "\u5F00\u542F\u540E\u5373\u4F7F\u5DF2\u914D\u7F6E API \u4E5F\u4F7F\u7528\u5047\u6570\u636E\uFF0C\u7528\u4E8E\u8C03\u8BD5 UI\u3002",
+        control: { type: "toggle", key: "mockMode" }
+      },
+      {
+        name: "\u7B14\u8BB0\u4FDD\u5B58\u76EE\u5F55",
+        desc: "\u751F\u6210\u7684\u5355\u8BCD\u6587\u7AE0\u4FDD\u5B58\u5230\u8BE5\u76EE\u5F55\u4E0B\u3002",
+        control: { type: "text", key: "noteFolder", placeholder: "BeyondWords" }
+      }
+    ];
+  }
+  getControlValue(key) {
+    return this.plugin.settings[key];
+  }
+  async setControlValue(key, value) {
+    this.plugin.settings[key] = value;
+    await this.plugin.saveSettings();
+  }
+  /** 渲染设置页（旧版 Obsidian 的 UI 入口；1.13+ 的搜索索引走 getSettingDefinitions） */
   display() {
     const { containerEl } = this;
     containerEl.empty();
@@ -499,11 +549,8 @@ var WordWeaveSettingTab = class extends import_obsidian2.PluginSettingTab {
     const presetSetting = new import_obsidian2.Setting(containerEl).setName("\u670D\u52A1\u5546\u9884\u8BBE").setDesc("\u4E00\u952E\u586B\u5145 Base URL \u548C\u6A21\u578B\u540D\uFF1BAPI Key \u4ECD\u9700\u586B\u5199\u5BF9\u5E94\u670D\u52A1\u5546\u7684 key\u3002");
     for (const p of PROVIDER_PRESETS) {
       presetSetting.addButton(
-        (b) => b.setButtonText(p.name).onClick(async () => {
-          this.plugin.settings.baseUrl = p.baseUrl;
-          this.plugin.settings.model = p.model;
-          await this.plugin.saveSettings();
-          this.display();
+        (b) => b.setButtonText(p.name).onClick(() => {
+          void this.applyPreset(p.baseUrl, p.model);
         })
       );
     }
@@ -511,38 +558,44 @@ var WordWeaveSettingTab = class extends import_obsidian2.PluginSettingTab {
       cls: "ww-settings-hint",
       text: "\u9884\u8BBE\u8BF4\u660E\uFF1A" + PROVIDER_PRESETS.map((p) => `${p.name} \u2014 ${p.note}`).join("\uFF1B")
     });
-    new import_obsidian2.Setting(containerEl).setName("API Key").setDesc("\u4EC5\u4FDD\u5B58\u5728\u672C\u5E93 .obsidian/plugins/beyond-words/data.json").addText((t) => {
+    new import_obsidian2.Setting(containerEl).setName("API Key").setDesc("\u4EC5\u4FDD\u5B58\u5728\u5F53\u524D\u5E93\u63D2\u4EF6\u914D\u7F6E\u76EE\u5F55\u7684 data.json \u4E2D").addText((t) => {
       t.inputEl.type = "password";
-      t.setPlaceholder("sk-\u2026").setValue(this.plugin.settings.apiKey).onChange(async (v) => {
+      t.setPlaceholder("sk-\u2026").setValue(this.plugin.settings.apiKey).onChange((v) => {
         this.plugin.settings.apiKey = v.trim();
-        await this.plugin.saveSettings();
+        void this.plugin.saveSettings();
       });
     });
     new import_obsidian2.Setting(containerEl).setName("Base URL").setDesc("OpenAI \u517C\u5BB9\u7AEF\u70B9\uFF0C\u4E0D\u542B /chat/completions").addText(
-      (t) => t.setPlaceholder("https://api.deepseek.com/v1").setValue(this.plugin.settings.baseUrl).onChange(async (v) => {
+      (t) => t.setPlaceholder("https://api.deepseek.com/v1").setValue(this.plugin.settings.baseUrl).onChange((v) => {
         this.plugin.settings.baseUrl = v.trim() || "https://api.deepseek.com/v1";
-        await this.plugin.saveSettings();
+        void this.plugin.saveSettings();
       })
     );
     new import_obsidian2.Setting(containerEl).setName("\u6A21\u578B").setDesc("\u5982 deepseek-chat / kimi-for-coding-highspeed / gpt-4o-mini").addText(
-      (t) => t.setPlaceholder("deepseek-chat").setValue(this.plugin.settings.model).onChange(async (v) => {
+      (t) => t.setPlaceholder("deepseek-chat").setValue(this.plugin.settings.model).onChange((v) => {
         this.plugin.settings.model = v.trim() || "deepseek-chat";
-        await this.plugin.saveSettings();
+        void this.plugin.saveSettings();
       })
     );
     new import_obsidian2.Setting(containerEl).setName("\u5F3A\u5236 Mock \u6A21\u5F0F").setDesc("\u5F00\u542F\u540E\u5373\u4F7F\u5DF2\u914D\u7F6E API \u4E5F\u4F7F\u7528\u5047\u6570\u636E\uFF0C\u7528\u4E8E\u8C03\u8BD5 UI").addToggle(
-      (t) => t.setValue(this.plugin.settings.mockMode).onChange(async (v) => {
+      (t) => t.setValue(this.plugin.settings.mockMode).onChange((v) => {
         this.plugin.settings.mockMode = v;
-        await this.plugin.saveSettings();
+        void this.plugin.saveSettings();
       })
     );
     new import_obsidian2.Setting(containerEl).setName("\u8F93\u51FA").setHeading();
     new import_obsidian2.Setting(containerEl).setName("\u7B14\u8BB0\u4FDD\u5B58\u76EE\u5F55").addText(
-      (t) => t.setPlaceholder("BeyondWords").setValue(this.plugin.settings.noteFolder).onChange(async (v) => {
+      (t) => t.setPlaceholder("BeyondWords").setValue(this.plugin.settings.noteFolder).onChange((v) => {
         this.plugin.settings.noteFolder = v.trim() || "BeyondWords";
-        await this.plugin.saveSettings();
+        void this.plugin.saveSettings();
       })
     );
+  }
+  async applyPreset(baseUrl, model) {
+    this.plugin.settings.baseUrl = baseUrl;
+    this.plugin.settings.model = model;
+    await this.plugin.saveSettings();
+    this.display();
   }
 };
 
@@ -585,7 +638,7 @@ function parsePdfVocab(raw) {
   const seen = /* @__PURE__ */ new Set();
   const out = [];
   for (const line of raw.split(/\r?\n/)) {
-    const clean = line.trim().replace(/^(\d+[\.、\):]?|[-•·*])\s*/, "");
+    const clean = line.trim().replace(/^(\d+[.、):]?|[-•·*])\s*/, "");
     const m = clean.match(/^([A-Za-z][A-Za-z-]{1,25})(?![A-Za-z])/);
     if (!m)
       continue;
@@ -637,7 +690,7 @@ var WordWeaveModal = class extends import_obsidian3.Modal {
     const sourceContainer = contentEl.createDiv("ww-source");
     this.renderSourceSection(sourceContainer, txtFiles, pdfFiles);
     const countSetting = new import_obsidian3.Setting(contentEl).setName("\u80CC\u8BF5\u6570\u91CF").setDesc(`\u53D6\u8BCD\u8868\u524D N \u4E2A\u8BCD\uFF08\u5355\u6B21\u6700\u591A ${MAX_WORDS_PER_RUN} \u4E2A\uFF09`).addSlider(
-      (s) => s.setLimits(5, MAX_WORDS_PER_RUN, 1).setValue(this.wordCount).setDynamicTooltip().onChange((v) => {
+      (s) => s.setLimits(5, MAX_WORDS_PER_RUN, 1).setValue(this.wordCount).onChange((v) => {
         this.wordCount = v;
         this.updateCountLabel();
       })
@@ -652,7 +705,7 @@ var WordWeaveModal = class extends import_obsidian3.Modal {
     );
     const lengthSetting = new import_obsidian3.Setting(contentEl).setName("\u6587\u7AE0\u957F\u5EA6").setDesc("\u62D6\u52A8\u8C03\u6574\u76EE\u6807\u82F1\u6587\u8BCD\u6570\uFF0810 \u8BCD\u4E00\u6863\uFF09\uFF0C\u4E0B\u9650\u968F\u80CC\u8BF5\u6570\u91CF\u81EA\u52A8\u63D0\u9AD8").addSlider((s) => {
       this.lengthSlider = s;
-      s.setLimits(this.minLength(), 800, 10).setValue(this.targetLength).setDynamicTooltip().onChange((v) => {
+      s.setLimits(this.minLength(), 800, 10).setValue(this.targetLength).onChange((v) => {
         this.targetLength = v;
         this.updateLengthHint();
       });
@@ -711,7 +764,8 @@ var WordWeaveModal = class extends import_obsidian3.Modal {
       return;
     }
     new import_obsidian3.Setting(container).setName("\u8BCD\u8868\u6587\u4EF6").addDropdown((d) => {
-      files.forEach((p) => d.addOption(p, p));
+      for (const p of files)
+        d.addOption(p, p);
       d.setValue(this.selectedFile || files[0]);
       this.selectedFile = d.getValue();
       d.onChange((v) => {
@@ -767,12 +821,13 @@ var WordWeaveModal = class extends import_obsidian3.Modal {
     return this.parseWords(this.pastedText);
   }
   updateCountLabel() {
-    if (!this.countTextEl)
+    const el = this.countTextEl;
+    if (!el)
       return;
     void this.getWords().then((words) => {
       const total = words.length;
       const n = Math.min(this.wordCount, Math.max(total, 5));
-      this.countTextEl.setText(
+      el.setText(
         total > 0 ? `\uFF08\u5DF2\u5BFC\u5165 ${total} \u8BCD\uFF0C\u5C06\u4F7F\u7528 ${n} \u8BCD\uFF09` : "\uFF08\u7B49\u5F85\u8F93\u5165\u5355\u8BCD\u2026\uFF09"
       );
     });
@@ -824,19 +879,24 @@ var WordWeaveModal = class extends import_obsidian3.Modal {
   }
   setBusy(busy, status = "") {
     this.busy = busy;
+    if (!this.submitBtn || !this.statusEl)
+      return;
     this.submitBtn.disabled = busy;
     this.submitBtn.setText(busy ? "\u751F\u6210\u4E2D\u2026" : "\u751F\u6210\u6587\u7AE0");
     this.submitBtn.toggleClass("ww-loading", busy);
     this.statusEl.setText(status);
   }
   showError(msg) {
+    if (!this.errorEl)
+      return;
     this.errorEl.setText(msg);
     this.errorEl.show();
   }
   async onSubmit() {
+    var _a;
     if (this.busy)
       return;
-    this.errorEl.hide();
+    (_a = this.errorEl) == null ? void 0 : _a.hide();
     const words = (await this.getWords()).slice(0, this.wordCount);
     if (words.length < 5) {
       this.showError("\u6709\u6548\u5355\u8BCD\u4E0D\u8DB3 5 \u4E2A\u3002\u8BF7\u68C0\u67E5\u683C\u5F0F\uFF1A\u6BCF\u884C\u4E00\u4E2A\u82F1\u6587\u5355\u8BCD\u3002");
@@ -855,7 +915,10 @@ var WordWeaveModal = class extends import_obsidian3.Modal {
       const result = await generateArticle(
         opts,
         this.plugin.settings,
-        (s) => this.statusEl.setText(s)
+        (s) => {
+          var _a2;
+          return (_a2 = this.statusEl) == null ? void 0 : _a2.setText(s);
+        }
       );
       const noteContent = buildNote(opts, result);
       const file = await this.createNoteFile(noteContent);
@@ -899,28 +962,28 @@ var WordWeaveModal = class extends import_obsidian3.Modal {
       toggleBtn.setText(panelOpen ? "\u6536\u8D77" : "\u914D\u7F6E API");
     });
     new import_obsidian3.Setting(panel).setName("\u670D\u52A1\u5546").setDesc("\u9009\u62E9\u9884\u8BBE\u81EA\u52A8\u586B\u5145\u63A5\u53E3\u5730\u5740\u548C\u6A21\u578B\uFF1B\u81EA\u5B9A\u4E49\u8BF7\u5728\u8BBE\u7F6E\u9875\u4FEE\u6539").addDropdown((d) => {
-      PROVIDER_PRESETS.forEach((p, i) => d.addOption(String(i), p.name));
+      PROVIDER_PRESETS.forEach((p, i) => {
+        d.addOption(String(i), p.name);
+      });
       d.addOption("custom", "\u81EA\u5B9A\u4E49");
       const idx = PROVIDER_PRESETS.findIndex(
         (p) => p.baseUrl === s.baseUrl && p.model === s.model
       );
       d.setValue(idx >= 0 ? String(idx) : "custom");
-      d.onChange(async (v) => {
+      d.onChange((v) => {
         if (v === "custom")
           return;
         const p = PROVIDER_PRESETS[Number(v)];
         s.baseUrl = p.baseUrl;
         s.model = p.model;
-        await this.plugin.saveSettings();
-        updateStatus();
+        void this.plugin.saveSettings().then(updateStatus);
       });
     });
     new import_obsidian3.Setting(panel).setName("API Key").setDesc("\u5373\u8F93\u5373\u5B58\uFF0C\u4EC5\u4FDD\u5B58\u5728\u672C\u5E93\u63D2\u4EF6 data.json\uFF1B\u9700\u4E0E\u4E0A\u65B9\u670D\u52A1\u5546\u5BF9\u5E94").addText((t) => {
       t.inputEl.type = "password";
-      t.setPlaceholder("sk-\u2026").setValue(s.apiKey).onChange(async (v) => {
+      t.setPlaceholder("sk-\u2026").setValue(s.apiKey).onChange((v) => {
         s.apiKey = v.trim();
-        await this.plugin.saveSettings();
-        updateStatus();
+        void this.plugin.saveSettings().then(updateStatus);
       });
     });
   }
@@ -941,7 +1004,8 @@ var WordWeavePlugin = class extends import_obsidian4.Plugin {
     this.addSettingTab(new WordWeaveSettingTab(this.app, this));
   }
   async loadSettings() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const data = await this.loadData();
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
   }
   async saveSettings() {
     await this.saveData(this.settings);

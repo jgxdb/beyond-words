@@ -1,4 +1,5 @@
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, PluginSettingTab, Setting, SettingDefinitionItem } from "obsidian";
+import type { WordWeaveSettings } from "./types";
 import type WordWeavePlugin from "./main";
 
 /** 服务商预设：一键填充 baseUrl + model（API key 仍需填对应服务商的） */
@@ -23,6 +24,8 @@ export const PROVIDER_PRESETS: { name: string; baseUrl: string; model: string; n
 	},
 ];
 
+type SettingKey = keyof WordWeaveSettings & string;
+
 export class WordWeaveSettingTab extends PluginSettingTab {
 	private plugin: WordWeavePlugin;
 
@@ -31,6 +34,55 @@ export class WordWeaveSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	/**
+	 * 声明式设置定义（Obsidian 1.13+）：让设置项出现在设置搜索结果中。
+	 * 实际渲染仍由 display() 负责（兼容 minAppVersion 1.5.7 的旧版客户端），
+	 * 两者共用同一份 get/set，数据完全一致。
+	 */
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		return [
+			{
+				name: "API Key",
+				desc: "仅保存在当前库插件配置目录的 data.json 中；需与所选服务商对应。",
+				control: { type: "text", key: "apiKey" satisfies SettingKey, placeholder: "sk-…" },
+			},
+			{
+				name: "Base URL",
+				desc: "OpenAI 兼容端点，不含 /chat/completions。",
+				control: {
+					type: "text",
+					key: "baseUrl" satisfies SettingKey,
+					placeholder: "https://api.deepseek.com/v1",
+				},
+			},
+			{
+				name: "模型",
+				desc: "如 deepseek-chat / kimi-for-coding-highspeed / gpt-4o-mini。",
+				control: { type: "text", key: "model" satisfies SettingKey, placeholder: "deepseek-chat" },
+			},
+			{
+				name: "强制 Mock 模式",
+				desc: "开启后即使已配置 API 也使用假数据，用于调试 UI。",
+				control: { type: "toggle", key: "mockMode" satisfies SettingKey },
+			},
+			{
+				name: "笔记保存目录",
+				desc: "生成的单词文章保存到该目录下。",
+				control: { type: "text", key: "noteFolder" satisfies SettingKey, placeholder: "BeyondWords" },
+			},
+		];
+	}
+
+	override getControlValue(key: string): unknown {
+		return (this.plugin.settings as unknown as Record<string, unknown>)[key];
+	}
+
+	override async setControlValue(key: string, value: unknown): Promise<void> {
+		(this.plugin.settings as unknown as Record<string, unknown>)[key] = value;
+		await this.plugin.saveSettings();
+	}
+
+	/** 渲染设置页（旧版 Obsidian 的 UI 入口；1.13+ 的搜索索引走 getSettingDefinitions） */
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
@@ -46,11 +98,8 @@ export class WordWeaveSettingTab extends PluginSettingTab {
 			.setDesc("一键填充 Base URL 和模型名；API Key 仍需填写对应服务商的 key。");
 		for (const p of PROVIDER_PRESETS) {
 			presetSetting.addButton((b) =>
-				b.setButtonText(p.name).onClick(async () => {
-					this.plugin.settings.baseUrl = p.baseUrl;
-					this.plugin.settings.model = p.model;
-					await this.plugin.saveSettings();
-					this.display(); // 刷新输入框显示
+				b.setButtonText(p.name).onClick(() => {
+					void this.applyPreset(p.baseUrl, p.model);
 				})
 			);
 		}
@@ -61,14 +110,14 @@ export class WordWeaveSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("API Key")
-			.setDesc("仅保存在本库 .obsidian/plugins/beyond-words/data.json")
+			.setDesc("仅保存在当前库插件配置目录的 data.json 中")
 			.addText((t) => {
 				t.inputEl.type = "password";
 				t.setPlaceholder("sk-…")
 					.setValue(this.plugin.settings.apiKey)
-					.onChange(async (v) => {
+					.onChange((v) => {
 						this.plugin.settings.apiKey = v.trim();
-						await this.plugin.saveSettings();
+						void this.plugin.saveSettings();
 					});
 			});
 
@@ -79,9 +128,9 @@ export class WordWeaveSettingTab extends PluginSettingTab {
 				t
 					.setPlaceholder("https://api.deepseek.com/v1")
 					.setValue(this.plugin.settings.baseUrl)
-					.onChange(async (v) => {
+					.onChange((v) => {
 						this.plugin.settings.baseUrl = v.trim() || "https://api.deepseek.com/v1";
-						await this.plugin.saveSettings();
+						void this.plugin.saveSettings();
 					})
 			);
 
@@ -92,9 +141,9 @@ export class WordWeaveSettingTab extends PluginSettingTab {
 				t
 					.setPlaceholder("deepseek-chat")
 					.setValue(this.plugin.settings.model)
-					.onChange(async (v) => {
+					.onChange((v) => {
 						this.plugin.settings.model = v.trim() || "deepseek-chat";
-						await this.plugin.saveSettings();
+						void this.plugin.saveSettings();
 					})
 			);
 
@@ -102,9 +151,9 @@ export class WordWeaveSettingTab extends PluginSettingTab {
 			.setName("强制 Mock 模式")
 			.setDesc("开启后即使已配置 API 也使用假数据，用于调试 UI")
 			.addToggle((t) =>
-				t.setValue(this.plugin.settings.mockMode).onChange(async (v) => {
+				t.setValue(this.plugin.settings.mockMode).onChange((v) => {
 					this.plugin.settings.mockMode = v;
-					await this.plugin.saveSettings();
+					void this.plugin.saveSettings();
 				})
 			);
 
@@ -115,10 +164,17 @@ export class WordWeaveSettingTab extends PluginSettingTab {
 				t
 					.setPlaceholder("BeyondWords")
 					.setValue(this.plugin.settings.noteFolder)
-					.onChange(async (v) => {
+					.onChange((v) => {
 						this.plugin.settings.noteFolder = v.trim() || "BeyondWords";
-						await this.plugin.saveSettings();
+						void this.plugin.saveSettings();
 					})
 			);
+	}
+
+	private async applyPreset(baseUrl: string, model: string): Promise<void> {
+		this.plugin.settings.baseUrl = baseUrl;
+		this.plugin.settings.model = model;
+		await this.plugin.saveSettings();
+		this.display(); // 刷新输入框显示
 	}
 }

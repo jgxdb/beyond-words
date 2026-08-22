@@ -1,6 +1,9 @@
 import esbuild from "esbuild";
 import process from "process";
-import builtins from "builtin-modules";
+import { builtinModules } from "node:module";
+
+// Node 内置模块（同时排除裸名和 node: 前缀两种引用形式），替代已不维护的 builtin-modules 包
+const builtins = builtinModules.flatMap((m) => [m, `node:${m}`]);
 
 const banner = `/* Beyond Words - generated bundle, do not edit */`;
 const prod = process.argv[2] === "production";

@@ -147,22 +147,24 @@ function extractJson(text: string): {
 	const start = t.indexOf("{");
 	const end = t.lastIndexOf("}");
 	if (start === -1 || end === -1) throw new Error("LLM 返回中未找到 JSON");
-	const parsed = JSON.parse(t.slice(start, end + 1));
-	if (typeof parsed.article !== "string") throw new Error("LLM 返回缺少 article 字段");
-	const usage: WordUsage[] = Array.isArray(parsed.usage)
-		? parsed.usage
-				.filter((u: unknown) => u && typeof (u as WordUsage).word === "string")
-				.map((u: WordUsage) => ({ word: u.word, form: String(u.form ?? u.word) }))
+	const parsed: unknown = JSON.parse(t.slice(start, end + 1));
+	if (!parsed || typeof parsed !== "object") throw new Error("LLM 返回不是 JSON 对象");
+	const obj = parsed as Record<string, unknown>;
+	if (typeof obj.article !== "string") throw new Error("LLM 返回缺少 article 字段");
+	const usage: WordUsage[] = Array.isArray(obj.usage)
+		? obj.usage
+				.filter((u: unknown): u is WordUsage => !!u && typeof (u as WordUsage).word === "string")
+				.map((u) => ({ word: u.word, form: String(u.form ?? u.word) }))
 		: [];
-	const translations: string[] = Array.isArray(parsed.translations)
-		? parsed.translations.filter((x: unknown) => typeof x === "string")
+	const translations: string[] = Array.isArray(obj.translations)
+		? obj.translations.filter((x: unknown): x is string => typeof x === "string")
 		: [];
-	const phrases: Phrase[] = Array.isArray(parsed.phrases)
-		? parsed.phrases
-				.filter((p: unknown) => p && typeof (p as Phrase).phrase === "string")
-				.map((p: Phrase) => ({ phrase: p.phrase, meaning: String(p.meaning ?? "") }))
+	const phrases: Phrase[] = Array.isArray(obj.phrases)
+		? obj.phrases
+				.filter((p: unknown): p is Phrase => !!p && typeof (p as Phrase).phrase === "string")
+				.map((p) => ({ phrase: p.phrase, meaning: String(p.meaning ?? "") }))
 		: [];
-	return { article: parsed.article.trim(), usage, translations, phrases };
+	return { article: obj.article.trim(), usage, translations, phrases };
 }
 
 const LLM_TIMEOUT_MS = 120_000;
@@ -199,8 +201,9 @@ async function callLLM(settings: WordWeaveSettings, prompt: string): Promise<str
 		const detail = res.text?.slice(0, 300) ?? "";
 		throw new Error(`API 请求失败 (HTTP ${res.status}): ${detail}`);
 	}
-	const content = res.json?.choices?.[0]?.message?.content;
-	if (!content) throw new Error("API 返回格式异常：缺少 choices[0].message.content");
+	const data = res.json as { choices?: { message?: { content?: unknown } }[] } | undefined;
+	const content = data?.choices?.[0]?.message?.content;
+	if (typeof content !== "string" || !content) throw new Error("API 返回格式异常：缺少 choices[0].message.content");
 	return content;
 }
 
