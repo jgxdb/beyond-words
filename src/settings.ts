@@ -24,7 +24,7 @@ export const PROVIDER_PRESETS: { name: string; baseUrl: string; model: string; n
 	},
 ];
 
-type SettingKey = keyof WordWeaveSettings & string;
+type SettingKey = keyof WordWeaveSettings;
 
 export class WordWeaveSettingTab extends PluginSettingTab {
 	private plugin: WordWeavePlugin;
