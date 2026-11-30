@@ -65,3 +65,7 @@ npm run build  # type-check + production bundle
 - 本地校验缺词自动重试（≤3 次）；无 API key 时自动走 Mock 生成器
 
 API Key 仅保存在本库插件目录的 `data.json` 中，不会上传。
+
+## Other tools I build
+
+- [KeepFormat](https://workanyw.here/) — format an existing Word DOCX from written requirements, review the AI-proposed changes, then export an editable document.
